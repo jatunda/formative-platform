@@ -63,7 +63,9 @@ Note: `>>>` and `<<<` inside code blocks are treated as literal text, not collap
 
 ### to deploy: 
 
-1. in root, `firebase deploy`
+1. in root, `npm run deploy`
+
+This deploys hosting and the database rules to formative-platform.web.app, then copies that live version to the second site, mrhsieh.web.app (`npm run deploy:mirror`, which uses `firebase hosting:clone`). Plain `firebase deploy` skips the copy. If you use it, run `npm run deploy:mirror` afterwards. Functions deploy separately (`npm run deploy:pages-function`). Both sites share them, so the `/p/**` and `/practice/**` rewrites work on mrhsieh too.
 
 `firebase deploy` runs `npm run build` first (the hosting predeploy hook in `firebase.json`), so `dist/` is always fresh.
 
