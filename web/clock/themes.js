@@ -28,7 +28,7 @@
  * @typedef {{ theme: string, fontSwap: string | null, paletteSwap: string | null, flipped: boolean }} LookSettings
  */
 
-/** @type {readonly Palette[]} Ten are natively dark and eight light; `look` describes the own version. */
+/** @type {readonly Palette[]} Eleven are natively dark and eight light; `look` describes the own version. */
 export const PALETTES = Object.freeze([
   { id: 'slate', native: 'dark', look: 'Slate blue and sky blue' },
   { id: 'ink', native: 'dark', look: 'Deep ink and teal' },
@@ -49,6 +49,7 @@ export const PALETTES = Object.freeze([
   { id: 'blush', native: 'light', look: 'Blush pink and rose' },
   { id: 'chalk', native: 'dark', look: 'Chalkboard green' },
   { id: 'contrast', native: 'light', look: 'High contrast, black on white' },
+  { id: 'led', native: 'dark', look: 'Black and red' },
 ]);
 
 /** @type {readonly Font[]} */
@@ -66,6 +67,7 @@ export const FONTS = Object.freeze([
   { id: 'heavy', look: 'heavy sans' },
   { id: 'script', look: 'calligraphy labels' },
   { id: 'hand', look: 'handwritten labels' },
+  { id: 'segment', look: 'seven-segment digits' },
 ]);
 
 const DECOS = Object.freeze([{ id: 'flowers', look: 'with flowers' }]);
@@ -103,6 +105,7 @@ export const THEMES = Object.freeze([
   { id: 'bloom', palette: 'blush', font: 'script', deco: 'flowers', backdrop: 'wash' },
   { id: 'chalk', palette: 'chalk', font: 'hand', backdrop: 'dust' },
   { id: 'contrast', palette: 'contrast', font: 'heavy' },
+  { id: 'led', palette: 'led', font: 'segment' },
 ]);
 
 /** The default theme: dark muted blue with light blue-grey text. */

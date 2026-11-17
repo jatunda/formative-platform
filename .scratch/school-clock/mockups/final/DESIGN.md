@@ -39,8 +39,8 @@ There are 32 states, each with its own URL. Every main-screen state works in bot
 | B's Day Strip, as a toggle (default on) | Yes, reworked | It's now the bar's "whole day" setting. See [The bar](#the-bar-whole-day-or-just-this-segment). |
 | C's ring, for the timer only | Yes | While a timer runs or is paused, it is the big Readout inside a ring. The Period countdown moves to a small Readout beside the ring (below it on a phone). |
 | Seconds toggle (default on) | Yes | "Show seconds" in Settings → Time. See [Seconds and time text](#seconds-and-time-text). |
-| A set of themes, one per subject plus personality themes, never labelled by audience | Yes | 15 themes, named only by their look. |
-| Swap a theme's font or palette, only among pre-checked options | Yes | 13 fonts and 18 palettes, every combination checked. |
+| A set of themes, one per subject plus personality themes, never labelled by audience | Yes | 16 themes, named only by their look. |
+| Swap a theme's font or palette, only among pre-checked options | Yes | 14 fonts and 19 palettes, every combination checked. |
 | Light / dark / auto stays a separate setting | Replaced | Revision 1: themes own their mode, one flip switch, no auto (below). |
 | Default theme: A's look, dark muted blue, light blue-grey text | Yes | "Slate": background `#1e2836`, text `#e2e8f0`, accent `#57b3ff`. Digits weight 300. |
 | "Pick a theme" hint on first visit | Yes | Now points at the Look button. |
@@ -92,7 +92,7 @@ Every colour the clock uses is one of these custom properties. A palette sets th
 
 **Faces.** A theme's font sets three faces, and they never add up to more than two typefaces:
 
-- `--font-digits`: every Readout and the timer. It is always a plain face with lining, tabular figures.
+- `--font-digits`: every Readout and the timer. It is always a plain face with lining, tabular figures; the one exception is `segment`'s seven-segment digits, which are monospaced by design.
 - `--font-display`: the Segment name, the Day Label, the ring card title and the timer title. A decorative face (calligraphy or handwriting) is allowed here and nowhere else.
 - `--font-ui`: everything else (captions, controls, the sheet, the drawer, the bar). It matches either the digits face or the display face.
 
@@ -113,7 +113,7 @@ Digits always use `font-variant-numeric: tabular-nums lining-nums`. The font tok
 **Big Readout sizing rule.** `font-size = min(--type-digits, fit width × 0.94 × --digits-fit ÷ (units × --glyph-em))`, where `--glyph-em` is 0.56.
 
 - **Fit width:** the usable width (`100vw − 2 × --edge-x`, less the Look sheet while it's open beside the clock). With small Readouts beside the big one, the big one gets 60% of it.
-- **Units:** each digit is 1, each colon is `--colon-units` (0.55; 0.7 for the humanist face, 1 for monospace, measured from each face's colon), and each small letter ("min", "h", "AM") is 0.42. Spaces count 0. The page passes the counts as `--d`, `--c` and `--u`.
+- **Units:** each digit is 1, each colon is `--colon-units` (0.55; 0.7 for the humanist face, 1 for monospace, 0.25 for seven-segment, measured from each face's colon), and each small letter ("min", "h", "AM") is 0.42. Spaces count 0. The page passes the counts as `--d`, `--c` and `--u`.
 - On screens 16:10 and wider, every countdown gets the full 36vh, which is about 26% digit height. "10:12:43 AM" (seconds on, Summer or an unknown date) is width-capped to about 26% at 1920×1080.
 - On a phone, the width sets the size. There is no "long value" step.
 
@@ -277,7 +277,7 @@ What the clock **looks like** (ticket 21). It opens from **Look** in the top bar
   1. **Theme:** 15 previews, 3 per row (5 on compact screens), each drawn in its **own** version. A check mark and an outline mark the chosen one.
   2. **Flip switch:** "Light version" for a dark theme ("Dark version" for a light one), with the hint "Flips this theme. Picking a theme shows its own version again."
   3. **Bottom bar:** Whole day / Just this Segment.
-  4. **Font:** 13 "Aa 42" swatches.
+  4. **Font:** 14 "Aa 42" swatches.
   5. **Colours:** 15 palette dots, each drawn as picking it would show (its own version, or its other one while flipped).
   6. "Use the theme's own font and colours" (only after a swap).
 - Swatches and previews are radio groups: arrow keys move within each.
@@ -359,8 +359,8 @@ It uses the page's tokens unchanged, so it follows the theme and its version, 24
   - Each preview's accessible name is the look from `themeLook()`, for example "Navy and orange, bold condensed". A palette's look describes its native version.
   - Theme ids and look names describe colours and type, never a subject or a person.
 - **Swaps:** the Font list is every entry in `FONTS` and the Colours list every entry in `PALETTES`, so any theme can take any of them. Each swatch's accessible name is its look, plus "(the theme's own)" on the theme's default. The choice is saved per device (ticket 16's storage).
-- **Fonts are system stacks only.**
-  - No font file is downloaded, and nothing loads from a third-party server.
+- **Fonts are system stacks, but for one.**
+  - The one font file is the seven-segment digits face (DSEG7 Classic, SIL OFL), self-hosted at `/clock/fonts/` because no system has one. It covers only digits, the colon and the minus sign; everything else falls through to the monospace stack. Nothing loads from a third-party server.
   - Each stack lists the Windows face first, then macOS/iOS, then ChromeOS/Android, then a generic.
   - The calligraphy face (Segoe Script / Snell Roundhand / Apple Chancery) and the handwriting face (Ink Free / Chalkboard SE / Bradley Hand) are installed on Windows and Mac. Other systems fall back to `cursive`, which Eric accepted.
 - **Big digits always use a readable face.** Script and hand set only `--font-display`. Their digits use a serif or rounded face.
@@ -386,6 +386,7 @@ It uses the page's tokens unchanged, so it follows the theme and its version, 24
 | `bloom` | blush | light | script | flowers | Blush pink and rose with flowers, calligraphy labels |
 | `chalk` | chalk | dark | hand | none | Chalkboard green, handwritten labels |
 | `contrast` | contrast | light | heavy | none | High contrast, black on white, heavy sans |
+| `led` | led | dark | segment | none | Black and red, seven-segment digits |
 
 **Fonts (the swap list).** Digits are weight 400 unless noted.
 
@@ -404,8 +405,9 @@ It uses the page's tokens unchanged, so it follows the theme and its version, 24
 | `heavy` | heavy sans | Segoe UI (800), system-ui | Segoe UI Black, Arial Black | |
 | `script` | calligraphy labels | Cambria, Charter (serif digits) | Segoe Script, Snell Roundhand, Apple Chancery | Display only, scaled 1.15 |
 | `hand` | handwritten labels | Arial Rounded MT Bold, ui-rounded | Ink Free, Chalkboard SE, Bradley Hand, Comic Sans MS | Display only, scaled 1.12 |
+| `segment` | seven-segment digits | DSEG7 Classic (self-hosted, digits, colon and minus only; letters fall back to the monospace stack) | Cascadia Mono, SF Mono, Menlo, Consolas | `size-adjust` 72%, `--digits-fit` 0.95 |
 
-`--colon-units` is 0.55 for every font except `humanist` (0.7) and `mono` (1), from each face's measured colon width.
+`--colon-units` is 0.55 for every font except `humanist` (0.7), `mono` (1) and `segment` (0.25), from each face's measured colon width.
 
 **Palettes (the swap list).** The native version is in **bold**; the other is what the flip switch shows.
 
@@ -426,12 +428,13 @@ It uses the page's tokens unchanged, so it follows the theme and its version, 24
 | `blush` | Blush pink and rose | `#2a1820` / `#fbe9ef` / `#f59ab5` | **`#fbeef1` / `#3a1a26` / `#b03a62`** |
 | `chalk` | Chalkboard green | **`#1f3a32` / `#f1f4ee` / `#f2e27a`** | `#eef3ef` / `#183029` / `#2a6b56` |
 | `contrast` | High contrast, black on white | `#000000` / `#ffffff` / `#ffd400` | **`#ffffff` / `#000000` / `#0033cc`** |
+| `led` | Black and red | **`#000000` / `#ff6b5e` / `#ff3b30`** | `#fff5f4` / `#3a0603` / `#b3140a` |
 
 The full 17-token values are in `themes.css`.
 
 ## Contrast results
 
-**Colour pairs** (`node contrast.mjs --table`): 18 palettes × 2 modes × 26 pairs, **0 failures**.
+**Colour pairs** (`node contrast.mjs --table`): 19 palettes × 2 modes × 26 pairs, **0 failures**.
 
 - **Text pairs (need 4.5:1):**
   - fg and muted on bg, surface and surface-2;

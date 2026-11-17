@@ -7,16 +7,16 @@ import {
 const look = (settings) => lookAttributes({ theme: 'slate', fontSwap: null, paletteSwap: null, flipped: false, ...settings });
 
 describe('the theme set', () => {
-  it('has 15 themes over 18 palettes and 13 fonts; the default is the dark muted blue one', () => {
-    expect(THEMES).toHaveLength(15);
-    expect(PALETTES).toHaveLength(18);
-    expect(FONTS).toHaveLength(13);
+  it('has 16 themes over 19 palettes and 14 fonts; the default is the dark muted blue one', () => {
+    expect(THEMES).toHaveLength(16);
+    expect(PALETTES).toHaveLength(19);
+    expect(FONTS).toHaveLength(14);
     expect(DEFAULT_THEME).toBe('slate');
     expect(look({})).toEqual({ 'data-mode': 'dark', 'data-palette': 'slate', 'data-font': 'system', 'data-deco': '', 'data-backdrop': '' });
   });
 
-  it('mixes light and dark palettes: 10 are natively dark and 8 light', () => {
-    expect(PALETTES.filter((p) => p.native === 'dark')).toHaveLength(10);
+  it('mixes light and dark palettes: 11 are natively dark and 8 light', () => {
+    expect(PALETTES.filter((p) => p.native === 'dark')).toHaveLength(11);
     expect(nativeMode('paper')).toBe('light');
     expect(nativeMode('team')).toBe('dark');
     expect(nativeMode('ocean')).toBe('dark');
@@ -25,6 +25,7 @@ describe('the theme set', () => {
   it('names each theme by its look, never by who it is for', () => {
     expect(themeLook(THEMES.find((t) => t.id === 'slate'))).toBe('Slate blue and sky blue, clean sans');
     expect(themeLook(THEMES.find((t) => t.id === 'team'))).toBe('Navy and orange with diagonal stripes, bold condensed');
+    expect(themeLook(THEMES.find((t) => t.id === 'led'))).toBe('Black and red, seven-segment digits');
     expect(themeLook(THEMES.find((t) => t.id === 'bloom'))).toBe('Blush pink and rose with flowers and a soft wash, calligraphy labels');
     const names = THEMES.map((t) => `${t.id} ${themeLook(t)}`).join(' ');
     expect(names).not.toMatch(/teacher|student|kid|girl|boy|science|math|english|history|art|music|drama|sport|pe\b|cs\b|for /i);
@@ -46,6 +47,10 @@ describe('the theme set', () => {
     expect(look({ theme: 'paper' })).toEqual({ 'data-mode': 'light', 'data-palette': 'paper', 'data-font': 'serif', 'data-deco': '', 'data-backdrop': 'ruled' });
     expect(look({ theme: 'bloom' })['data-deco']).toBe('flowers');
     expect(look({ theme: 'lab' })['data-backdrop']).toBe('graph');
+  });
+
+  it('has a dark LED theme: red seven-segment digits on black', () => {
+    expect(look({ theme: 'led' })).toEqual({ 'data-mode': 'dark', 'data-palette': 'led', 'data-font': 'segment', 'data-deco': '', 'data-backdrop': '' });
   });
 
   it('shows the other version while flipped', () => {

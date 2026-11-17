@@ -299,8 +299,25 @@
   --track: #d0d0d0; --digits: #000000; --deco: #0033cc; --deco-2: #3a3a3a;
 }
 
+/* Black and red: an LED clock (native dark; the light version is dark red on blush) */
+[data-palette="led"] {
+  --bg: #000000; --surface: #120707; --surface-2: #1c0b0b;
+  --fg: #ff6b5e; --muted: #e08a80; --line: #a0524b; --line-soft: #3a1512;
+  --accent: #ff3b30; --accent-text: #ff6b5e; --on-accent: #1a0000;
+  --focus: #ffd75e; --ring: #ff3b30; --on-ring: #1a0000;
+  --track: #3a1512; --digits: #ff2a1f; --deco: #ff3b30; --deco-2: #e08a80;
+}
+[data-palette="led"][data-mode="light"] {
+  --bg: #fff5f4; --surface: #ffffff; --surface-2: #fbe6e4;
+  --fg: #3a0603; --muted: #7a2a24; --line: #a8645e; --line-soft: #f0cfcc;
+  --accent: #b3140a; --accent-text: #a51208; --on-accent: #ffffff;
+  --focus: #0b5cad; --ring: #b3140a; --on-ring: #ffffff;
+  --track: #f0cfcc; --digits: #b3140a; --deco: #b3140a; --deco-2: #7a2a24;
+}
+
 /* ======================= fonts ======================= */
-/* System stacks only: no font file is downloaded. The first face listed is
+/* System stacks only, but for the seven-segment digits (which load the real
+   page's file): no other font file is downloaded. The first face listed is
    the Windows one, then macOS/iOS, then ChromeOS/Android, then a generic.
    The digits face is always a plain, lining, tabular-capable face; script
    and handwritten faces are display-only (Segment name, Day Label). */
@@ -415,6 +432,30 @@
   --digits-weight: 400; --digits-tracking: -0.02em;
   --display-weight: 400; --display-tracking: 0; --display-scale: 1.12;
   --digits-fit: 0.95; --colon-units: 0.55;
+}
+
+/* Seven-segment digits: DSEG7 Classic (SIL OFL 1.1, fonts/DSEG-LICENSE.txt),
+   the one font the clock downloads, as no system has a seven-segment face.
+   It covers only digits, the colon and the minus sign, so letters (AM/PM,
+   units) fall through to the monospace stack, as do UI and display text.
+   Its digits are a full em tall, so size-adjust scales it to the system
+   faces' digit height (about 0.72em); scaled, a digit is 0.59em wide and
+   the colon a quarter of a digit, hence the fit and colon units. */
+@font-face {
+  font-family: "DSEG7 Classic";
+  src: url("../../../../web/clock/fonts/DSEG7Classic-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 72%;
+  unicode-range: U+002D, U+0030-003A;
+}
+[data-font="segment"] {
+  --font-ui: "Cascadia Mono", "SF Mono", Menlo, Consolas, "Roboto Mono", monospace;
+  --font-display: var(--font-ui);
+  --font-digits: "DSEG7 Classic", "Cascadia Mono", "SF Mono", Menlo, Consolas, "Roboto Mono", monospace;
+  --digits-weight: 400; --digits-tracking: 0;
+  --display-weight: 400; --display-tracking: 0; --display-scale: 0.92;
+  --digits-fit: 0.95; --colon-units: 0.25;
 }
 
 /* ======================= decorations ======================= */

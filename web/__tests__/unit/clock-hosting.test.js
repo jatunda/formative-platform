@@ -285,13 +285,18 @@ describe('School Clock hosting', () => {
     }
   });
 
-  it('downloads no font: every theme uses system font stacks, and nothing loads from another server', () => {
+  it('downloads one font, the self-hosted seven-segment face; every other theme uses system font stacks, and nothing loads from another server', () => {
     const html = readFileSync(resolve(clockDir, 'index.html'), 'utf8');
     expect(html).not.toMatch(/https?:\/\//);
     const files = readdirSync(clockDir);
     expect(files.filter((f) => /\.(woff2?|ttf|otf|eot)$/i.test(f))).toEqual([]);
+    expect(readdirSync(resolve(clockDir, 'fonts')).sort()).toEqual(['DSEG-LICENSE.txt', 'DSEG7Classic-Regular.woff2']);
     for (const sheet of files.filter((f) => f.endsWith('.css'))) {
-      expect(readFileSync(resolve(clockDir, sheet), 'utf8')).not.toMatch(/@font-face|@import|url\(/i);
+      const css = readFileSync(resolve(clockDir, sheet), 'utf8');
+      expect(css).not.toMatch(/@import/i);
+      const urls = [...css.matchAll(/url\(\s*["']?([^"')]+)/gi)].map((m) => m[1]);
+      expect(urls).toEqual(sheet === 'themes.css' ? ['/clock/fonts/DSEG7Classic-Regular.woff2'] : []);
+      expect(css.match(/@font-face/gi) ?? []).toHaveLength(sheet === 'themes.css' ? 1 : 0);
     }
   });
 

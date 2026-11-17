@@ -178,11 +178,11 @@ describe('School Clock look', () => {
   });
 
   describe('themes', () => {
-    it('shows all 15 themes as previews named by their look, with the current one chosen', () => {
+    it('shows all 16 themes as previews named by their look, with the current one chosen', () => {
       open();
       openLook();
       const themes = radios('Theme');
-      expect(themes).toHaveLength(15);
+      expect(themes).toHaveLength(16);
       expect(themes.map((t) => t.name)).toContain('Navy and orange with diagonal stripes, bold condensed');
       expect(themes.filter((t) => t.input.checked).map((t) => t.name)).toEqual(['Slate blue and sky blue, clean sans']);
       // Each preview draws itself in its theme's own version.
@@ -233,8 +233,8 @@ describe('School Clock look', () => {
     it('lists every font and palette, marking the theme\'s own', () => {
       open();
       openLook();
-      expect(radios('Font')).toHaveLength(13);
-      expect(radios('Colours')).toHaveLength(18);
+      expect(radios('Font')).toHaveLength(14);
+      expect(radios('Colours')).toHaveLength(19);
       expect(radios('Font').find((r) => r.input.checked).name).toBe("Clean sans (the theme’s own)");
       expect(radios('Colours').find((r) => r.input.checked).name).toBe("Slate blue and sky blue (the theme’s own)");
     });

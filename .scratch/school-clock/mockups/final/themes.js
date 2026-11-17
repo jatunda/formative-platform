@@ -14,7 +14,7 @@
 // so the real page can turn it into a // @ts-check ES module unchanged.
 (function (root) {
   // `native` is the palette's own mode: the version a theme using it shows
-  // until the teacher flips it. Ten are dark and eight light. Every palette
+  // until the teacher flips it. Eleven are dark and eight light. Every palette
   // also has its other version (themes.css), which the flip switch shows.
   // `look` describes the native version.
   const PALETTES = [
@@ -37,6 +37,7 @@
     { id: 'blush', native: 'light', look: 'Blush pink and rose' },
     { id: 'chalk', native: 'dark', look: 'Chalkboard green' },
     { id: 'contrast', native: 'light', look: 'High contrast, black on white' },
+    { id: 'led', native: 'dark', look: 'Black and red' },
   ];
 
   const FONTS = [
@@ -53,6 +54,7 @@
     { id: 'heavy', look: 'heavy sans' },
     { id: 'script', look: 'calligraphy labels' },
     { id: 'hand', look: 'handwritten labels' },
+    { id: 'segment', look: 'seven-segment digits' },
   ];
 
   const DECOS = [{ id: 'flowers', look: 'with flowers' }];
@@ -74,6 +76,7 @@
     { id: 'bloom', palette: 'blush', font: 'script', deco: 'flowers' },
     { id: 'chalk', palette: 'chalk', font: 'hand' },
     { id: 'contrast', palette: 'contrast', font: 'heavy' },
+    { id: 'led', palette: 'led', font: 'segment' },
   ];
 
   const byId = (list, id) => list.find((x) => x.id === id);
