@@ -124,7 +124,7 @@ export const SCHOOL_YEAR_2026_27 = {
       name: 'Finals',
       segments: [
         period('Period 2', '08:30', '09:50'),
-        brk('Nutrition', '09:50', '10:10'),
+        brk('Nutrition', '09:50', '10:05'),
         period('Period 3', '10:10', '11:30'),
       ],
     },
@@ -132,9 +132,9 @@ export const SCHOOL_YEAR_2026_27 = {
       name: 'Finals',
       segments: [
         period('Period 4', '08:30', '09:50'),
-        brk('Nutrition', '09:50', '10:10'),
+        brk('Nutrition', '09:50', '10:05'),
         period('Period 5', '10:10', '11:30'),
-        brk('Nutrition', '11:30', '11:45'),
+        brk('Nutrition', '11:30', '11:40'),
         period('Period 6', '11:45', '13:05'),
       ],
     },
@@ -142,7 +142,7 @@ export const SCHOOL_YEAR_2026_27 = {
       name: 'Finals',
       segments: [
         period('Period 1', '08:30', '09:50'),
-        brk('Nutrition', '09:50', '10:10'),
+        brk('Nutrition', '09:50', '10:05'),
         period('Period 7', '10:10', '11:30'),
       ],
     },

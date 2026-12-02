@@ -98,19 +98,19 @@ describe('2026–27 Bell Schedules', () => {
     for (const key of ['finals23', 'finals456', 'finals17']) expect(YEAR.bellSchedules[key].name).toBe('Finals');
     expect(plan('finals23')).toEqual([
       ['Period 2', P, '08:30', '09:50'],
-      ['Nutrition', B, '09:50', '10:10'],
+      ['Nutrition', B, '09:50', '10:05'],
       ['Period 3', P, '10:10', '11:30'],
     ]);
     expect(plan('finals456')).toEqual([
       ['Period 4', P, '08:30', '09:50'],
-      ['Nutrition', B, '09:50', '10:10'],
+      ['Nutrition', B, '09:50', '10:05'],
       ['Period 5', P, '10:10', '11:30'],
-      ['Nutrition', B, '11:30', '11:45'],
+      ['Nutrition', B, '11:30', '11:40'],
       ['Period 6', P, '11:45', '13:05'],
     ]);
     expect(plan('finals17')).toEqual([
       ['Period 1', P, '08:30', '09:50'],
-      ['Nutrition', B, '09:50', '10:10'],
+      ['Nutrition', B, '09:50', '10:05'],
       ['Period 7', P, '10:10', '11:30'],
     ]);
   });
