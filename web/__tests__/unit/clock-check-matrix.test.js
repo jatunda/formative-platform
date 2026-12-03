@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { fullMatrix, describeFailure, classify, KNOWN_FAILURES, parseFullArgs, fullRunFailed, ringGapAt } from '../../scripts/clock-check-matrix.js';
+import { fullMatrix, describeFailure, classify, KNOWN_FAILURES, parseFullArgs, fullRunFailed, ringGapAt, storageSeed } from '../../scripts/clock-check-matrix.js';
+import { createSettingsStore } from '../../clock/clock-storage.js';
+import { createLayoutStore } from '../../clock/readout-layout.js';
 
 /** One string per config, so configs (and renders) compare by value. */
 const keyOf = ({ layout, editing, timer, soundOn }) => `${layout}|${editing}|${timer}|${soundOn}`;
@@ -152,5 +154,35 @@ describe('fullRunFailed', () => {
   it('fails on any unexpected or stale render', () => {
     expect(fullRunFailed([{ outcome: 'passed' }, { outcome: 'unexpected' }])).toBe(true);
     expect(fullRunFailed([{ outcome: 'passed' }, { outcome: 'stale', ticket: 53 }])).toBe(true);
+  });
+});
+
+describe('storageSeed', () => {
+  /** A device's storage holding just the seed. */
+  const deviceWith = (seed) => {
+    const saved = new Map(seed);
+    return { getItem: (key) => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) };
+  };
+  const emptyTab = { getItem: () => null, setItem: () => {} };
+
+  it('saves the division and skips the first-visit theme tip, so the page shows the state itself', () => {
+    const settings = createSettingsStore(deviceWith(storageSeed({ division: 'MS', layout: null }))).load();
+    expect(settings.division).toBe('MS');
+    expect(settings.themeHint).toBe(false);
+  });
+
+  it('saves the chosen Readouts as the last used layout, big one first', () => {
+    const layout = createLayoutStore({ session: emptyTab, local: deviceWith(storageSeed({ division: 'HS', layout: 'countdown,clock' })) }).load();
+    expect(layout).toEqual({ readouts: [{ mode: 'countdown' }, { mode: 'clock' }] });
+  });
+
+  it('saves no layout for a new tab\'s one Readout', () => {
+    const layout = createLayoutStore({ session: emptyTab, local: deviceWith(storageSeed({ division: 'HS', layout: null })) }).load();
+    expect(layout).toBeNull();
+  });
+
+  it('adds any other settings over the seeded ones', () => {
+    const settings = createSettingsStore(deviceWith(storageSeed({ division: 'HS', layout: null, settings: { use24Hour: true } }))).load();
+    expect(settings.use24Hour).toBe(true);
   });
 });

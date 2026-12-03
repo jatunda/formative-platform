@@ -6,9 +6,7 @@
 // the server; it also runs on Ctrl-C, so nothing is left running.
 import { resolve } from 'path';
 import { chromium } from 'playwright';
-import { SETTINGS_KEY } from '../clock/clock-storage.js';
-import { LAYOUT_KEY } from '../clock/readout-layout.js';
-import { describeFailure, ringGapAt } from './clock-check-matrix.js';
+import { describeFailure, ringGapAt, storageSeed } from './clock-check-matrix.js';
 import { checkOutput, startServer, recordPageErrors, axeViolations, waitForSettled } from './page-check-browser.mjs';
 
 /** ring-geometry.js as the page's server serves it, for the ring check inside the page. */
@@ -52,9 +50,8 @@ export async function startClockCheck() {
   async function checkSize(opts, size, prefix = '') {
     const browser = await browserFor(opts.soundOn);
     const context = await browser.newContext({ viewport: { width: size.width, height: size.height } });
-    // Skip the first-visit prompts so each render shows the state itself.
-    const seeded = JSON.stringify({ division: opts.division, themeHint: false, ...opts.settings });
-    await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [SETTINGS_KEY, seeded]);
+    // The division and Readouts, with the first-visit prompts skipped so each render shows the state itself.
+    await context.addInitScript((seed) => seed.forEach(([key, value]) => localStorage.setItem(key, value)), storageSeed(opts));
     // A phone's browser bars shrink the initial containing block (what html's
     // height: 100% resolves against) but not 100vh, which stays the full screen.
     // Everything below the visible height is under the bars.
@@ -64,10 +61,6 @@ export async function startClockCheck() {
         if (document.documentElement) shrink();
         else new MutationObserver((_, observer) => { if (document.documentElement) { shrink(); observer.disconnect(); } }).observe(document, { childList: true });
       }, opts.bars);
-    }
-    if (opts.layout) {
-      const layout = { readouts: opts.layout.split(',').map((mode) => ({ mode })) };
-      await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [LAYOUT_KEY, JSON.stringify(layout)]);
     }
     const results = [];
     try {
