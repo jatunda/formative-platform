@@ -9,7 +9,7 @@ import { chromium } from 'playwright';
 import { SETTINGS_KEY } from '../clock/clock-storage.js';
 import { LAYOUT_KEY } from '../clock/readout-layout.js';
 import { describeFailure, ringGapAt } from './clock-check-matrix.js';
-import { checkOutput, startServer, recordPageErrors, axeViolations } from './page-check-browser.mjs';
+import { checkOutput, startServer, recordPageErrors, axeViolations, waitForSettled } from './page-check-browser.mjs';
 
 /** ring-geometry.js as the page's server serves it, for the ring check inside the page. */
 const RING_GEOMETRY_URL = '/clock/ring-geometry.js';
@@ -106,7 +106,8 @@ async function checkPage(page, url, opts, ringGap) {
     const readouts = page.getByRole('button', { name: 'Readouts', exact: true });
     if (await readouts.isVisible()) await readouts.click();
   }
-  await page.waitForTimeout(400);
+  // Fonts loaded, ring-fit done and painted, after the timer and edit mode opened.
+  await waitForSettled(page).catch((e) => errors.push(e.message));
   const scroll = await page.evaluate(() => ({
     x: document.documentElement.scrollWidth > innerWidth,
     y: document.documentElement.scrollHeight > innerHeight,
