@@ -3,12 +3,14 @@
 // shows: the real /clock page at every size the full check covers, all at one
 // state, Readouts layout, division and mode, chosen in the preview's own URL so
 // a reload keeps them. Pure, so it's unit-tested; clock-preview.js is the page.
+import { createClockSource } from '../clock/clock-source.js';
 import { DEFAULT_STATES, MATRIX_SIZES } from './clock-check-matrix.js';
 
 /**
  * @typedef {{ state: string, layout: string | null, division: 'HS' | 'MS',
  *   editing: boolean, timer: boolean, soundOn: boolean }} PreviewOptions
- * `state` is a DEFAULT_STATES name or any `?at=` (and `&speed=`) query;
+ * `state` is a DEFAULT_STATES name or any `?at=` (and `&speed=`) query (or,
+ * when it names no moment, the text as typed: see stateIsValid);
  * `layout` the Readouts' modes, big one first (null for a new tab's one);
  * the rest as clock-check's `--division`, `--editing`, `--timer` and `--sound-on`.
  * @typedef {{ label: string, width: number, height: number, src: string }} PreviewFrame
@@ -21,10 +23,12 @@ function stateQuery(state) {
 }
 
 /**
- * Every frame the preview shows: the full check's sizes, each opening /clock at the chosen state.
+ * Every frame the preview shows: the full check's sizes, each opening /clock
+ * at the chosen state (none for a state that names no moment).
  * @param {Pick<PreviewOptions, 'state'>} options @returns {PreviewFrame[]}
  */
 export function previewFrames(options) {
+  if (!stateIsValid(options.state)) return [];
   const src = `/clock/${stateQuery(options.state)}`;
   return MATRIX_SIZES.map((label) => {
     const [width, height] = label.split('x').map(Number);
@@ -33,15 +37,37 @@ export function previewFrames(options) {
 }
 
 /**
+ * Whether the preview can show `state`: a DEFAULT_STATES name, or a query the
+ * clock reads as a moment (a real `at=` date and time).
+ * @param {string} state
+ */
+export function stateIsValid(state) {
+  return state in DEFAULT_STATES || createClockSource({ search: state }).simulated;
+}
+
+/**
+ * The state `input` names: the `?at=` query in a pasted URL (`/clock/?at=…`,
+ * or a full one), or in a bare `at=…`. Anything else is kept as typed: a
+ * DEFAULT_STATES name, or text that names no moment, which the preview shows
+ * as invalid (stateIsValid) rather than as another state.
+ * @param {string} input @returns {string}
+ */
+function readState(input) {
+  const query = input.includes('?') ? input.slice(input.indexOf('?')) : `?${input}`;
+  return stateIsValid(query) ? query : input;
+}
+
+/**
  * The preview's choice from its URL's query (what previewSearch writes); a
- * missing or unreadable field takes what a new tab sees on a school day.
+ * missing or unreadable field takes what a new tab sees on a school day, but
+ * a state that names no moment is kept (see readState).
  * @param {string} search @returns {PreviewOptions}
  */
 export function parsePreviewOptions(search) {
   const params = new URLSearchParams(search);
-  const state = params.get('state') ?? '';
+  const state = params.get('state') || 'period';
   return {
-    state: state in DEFAULT_STATES || state.startsWith('?') ? state : 'period',
+    state: readState(state),
     layout: params.get('layout') || null,
     division: params.get('division') === 'MS' ? 'MS' : 'HS',
     editing: params.has('editing'),

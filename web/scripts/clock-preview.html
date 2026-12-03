@@ -11,6 +11,8 @@
     [hidden] { display: none !important; }
     input[type="text"] { width: 22ch; }
     #soundNote { color: #f5c46b; }
+    #stateError { color: #ff8a80; }
+    #custom[aria-invalid="true"] { outline: 2px solid #ff8a80; }
     #frames { display: flex; flex-wrap: wrap; gap: 16px; padding: 16px; align-items: flex-start; }
     figure { margin: 0; }
     figcaption { margin-bottom: 4px; font-variant-numeric: tabular-nums; }
@@ -21,7 +23,8 @@
 <body>
   <form id="controls" aria-label="What the frames show">
     <label>State <select id="state"></select></label>
-    <label id="customLabel">?at= URL <input id="custom" type="text" placeholder="?at=2026-11-03T10:40" /></label>
+    <label id="customLabel">?at= URL <input id="custom" type="text" placeholder="?at=2026-11-03T10:40" aria-describedby="stateError" /></label>
+    <span id="stateError" role="alert" hidden>Not a moment: enter a ?at= query or a /clock URL with one, e.g. ?at=2026-11-03T10:40</span>
     <label>Readouts <select id="layout"></select></label>
     <label>Division <select id="division"><option>HS</option><option>MS</option></select></label>
     <label><input id="editing" type="checkbox" /> Edit mode</label>

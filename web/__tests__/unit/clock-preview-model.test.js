@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { previewFrames, parsePreviewOptions, previewSearch, fitScale } from '../../scripts/clock-preview-model.js';
+import { previewFrames, parsePreviewOptions, previewSearch, fitScale, stateIsValid } from '../../scripts/clock-preview-model.js';
 
 describe('previewFrames', () => {
   it('shows the clock at the default sizes and the two short phones, each at its true size', () => {
@@ -23,8 +23,30 @@ describe('previewFrames', () => {
     expect(previewFrames(parsePreviewOptions(search))[0].src).toBe('/clock/?at=2026-11-18T10:30&speed=60');
   });
 
-  it('falls back to a Period for a state that is neither a default state\'s name nor a ?at= URL', () => {
-    expect(parsePreviewOptions('?state=lunchtime').state).toBe('period');
+  it.each(['/clock/?at=2026-11-18T10:30&speed=60', 'http://localhost:5173/clock/?at=2026-11-18T10:30&speed=60'])(
+    'opens a custom state pasted as a URL, %s, at its query', (pasted) => {
+      expect(previewFrames(parsePreviewOptions(`?state=${encodeURIComponent(pasted)}`))[0].src)
+        .toBe('/clock/?at=2026-11-18T10:30&speed=60');
+    });
+
+  it.each(['lunchtime', '?at=2026-13-45T10:30', 'at=tomorrow'])(
+    'keeps %s, which names no moment, as typed, marks it invalid and opens no frames', (typed) => {
+      const options = parsePreviewOptions(`?state=${encodeURIComponent(typed)}`);
+      expect([options.state, stateIsValid(options.state), previewFrames(options)]).toEqual([typed, false, []]);
+    });
+
+  it('reads a ?at= query whatever order its fields come in', () => {
+    const options = parsePreviewOptions(`?state=${encodeURIComponent('?speed=60&at=2026-11-18T10:30')}`);
+    expect([stateIsValid(options.state), previewFrames(options)[0].src]).toEqual([true, '/clock/?speed=60&at=2026-11-18T10:30']);
+  });
+
+  it('marks a default state, or a ?at= that names a moment, valid', () => {
+    expect([stateIsValid('passing'), stateIsValid('?at=2026-11-18T10:30')]).toEqual([true, true]);
+  });
+
+  it('opens a custom state typed without its ?, as at=…', () => {
+    expect(previewFrames(parsePreviewOptions(`?state=${encodeURIComponent('at=2026-11-18T10:30')}`))[0].src)
+      .toBe('/clock/?at=2026-11-18T10:30');
   });
 });
 
@@ -36,6 +58,10 @@ describe('preview options in the URL', () => {
   it('survive a reload: the URL a choice writes reads back as that choice', () => {
     const chosen = { state: '?at=2026-11-18T10:30&speed=60', layout: 'countdown,clock,countup', division: 'MS', editing: true, timer: true, soundOn: true };
     expect(parsePreviewOptions(previewSearch(chosen))).toEqual(chosen);
+  });
+
+  it('read an empty state as a Period, as a new tab sees', () => {
+    expect(parsePreviewOptions('?state=').state).toBe('period');
   });
 
   it('survive a reload when nothing is chosen', () => {
