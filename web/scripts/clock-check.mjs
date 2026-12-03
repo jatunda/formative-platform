@@ -33,6 +33,16 @@
 //
 // For the whole layout matrix (fullMatrix() in clock-check-matrix.js), run
 // `npm run check:clock:full` (scripts/clock-check-full.mjs).
+//
+// The three check tiers for clock CSS or layout work:
+//   1. while iterating: the live preview. With `npm run dev` running, open
+//      /scripts/clock-preview.html: the real clock at every matrix size at once,
+//      at one state, Readouts layout, division and mode (kept in its URL); a
+//      CSS save shows in every frame within about a second. Dev server only.
+//   2. to confirm a change: a targeted run of this check (`--state`, `--size`,
+//      `--no-axe`), a few seconds.
+//   3. once before merge: `npm run check:clock:full`, which stays the gate for
+//      a clock CSS or layout change.
 import { startClockCheck, outDir, resetOutDir, report } from './clock-check-browser.mjs';
 import { DEFAULT_STATES, DEFAULT_SIZES, describeFailure } from './clock-check-matrix.js';
 

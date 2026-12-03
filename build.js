@@ -19,6 +19,10 @@ async function build() {
     // Remove development files
     const devFiles = [
       'generate-password-hash.html',
+      // The School Clock's live preview (dev server only, see web/scripts/clock-preview.js)
+      'scripts/clock-preview.html',
+      'scripts/clock-preview.js',
+      'scripts/clock-preview-model.js',
       // Add any other dev-only files here
     ];
     
