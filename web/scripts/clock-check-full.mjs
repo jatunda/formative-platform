@@ -28,7 +28,7 @@
 // It starts its own Vite server and browsers and always stops them on exit,
 // including Ctrl-C, so nothing is left running.
 import { startClockCheck, outDir, resetOutDir, report } from './clock-check-browser.mjs';
-import { DEFAULT_STATES, fullMatrix, classify, describeFailure, parseFullArgs, fullRunFailed, axeSampled } from './clock-check-matrix.js';
+import { fullMatrix, classify, describeFailure, parseFullArgs, fullRunFailed, statesToCheck } from './clock-check-matrix.js';
 
 let jobs;
 try {
@@ -56,7 +56,7 @@ try {
       const { run, size } = tasks[next++];
       const opts = {
         ...run.config,
-        states: run.states.map((name) => ({ name, query: DEFAULT_STATES[name], axe: axeSampled({ config: run.config, state: name, size: size.label }) })),
+        states: statesToCheck(run, size.label),
         division: 'HS', settings: {}, bars: 0, axe: false, shots: /** @type {const} */ ('failures'),
       };
       const checked = await check.checkSize(opts, size, `${run.name}-`);
