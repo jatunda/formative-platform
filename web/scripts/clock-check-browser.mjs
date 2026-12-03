@@ -16,10 +16,11 @@ const RING_GEOMETRY_URL = '/clock/ring-geometry.js';
 export const { outDir, resetOutDir, report } = checkOutput('.clock-check');
 
 /**
- * @typedef {import('./clock-check-matrix.js').Config & { states: { name: string, query: string }[],
+ * @typedef {import('./clock-check-matrix.js').Config & { states: { name: string, query: string, axe?: boolean }[],
  *   division: string, settings: object, bars: number, axe: boolean, shots: boolean | 'failures' }} CheckOptions
  * The Config (e.g. layout 'countdown,clock') plus how to check it;
- * `shots: 'failures'` saves only failing renders.
+ * `shots: 'failures'` saves only failing renders. A state's own `axe`, when
+ * given, says whether axe runs on it in place of the options' `axe`.
  */
 
 /** Starts the server; browsers launch on first use (sound-on needs its own). */
@@ -66,7 +67,7 @@ export async function startClockCheck() {
     try {
       for (const state of opts.states) {
         const page = await context.newPage();
-        const result = await checkPage(page, base + state.query, opts, ringGapAt(size.label));
+        const result = await checkPage(page, base + state.query, { ...opts, axe: state.axe ?? opts.axe }, ringGapAt(size.label));
         const file = `${prefix}${state.name}-${size.label}.png`;
         const shot = opts.shots === true || (opts.shots === 'failures' && !result.ok);
         if (shot) await page.screenshot({ path: resolve(outDir, file) });
@@ -161,5 +162,5 @@ async function checkPage(page, url, opts, ringGap) {
   }, opts.bars);
   const violations = opts.axe ? await axeViolations(page) : [];
   const checked = { scroll, stage, agenda, overlaps, errors, violations };
-  return { ok: describeFailure(checked).length === 0, ...checked };
+  return { ok: describeFailure(checked).length === 0, ...checked, axe: opts.axe };
 }

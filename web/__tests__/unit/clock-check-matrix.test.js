@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fullMatrix, describeFailure, classify, KNOWN_FAILURES, parseFullArgs, fullRunFailed, ringGapAt, storageSeed } from '../../scripts/clock-check-matrix.js';
+import { fullMatrix, describeFailure, classify, KNOWN_FAILURES, parseFullArgs, fullRunFailed, ringGapAt, storageSeed, axeSampled, LAYOUTS } from '../../scripts/clock-check-matrix.js';
 import { createSettingsStore } from '../../clock/clock-storage.js';
 import { createLayoutStore } from '../../clock/readout-layout.js';
 
@@ -45,6 +45,47 @@ describe('fullMatrix', () => {
     expect(new Set(names).size).toBe(names.length);
     expect(names).toContain('3r-edit-timer-soundon');
     expect(names).toContain('1r');
+  });
+});
+
+describe('axeSampled', () => {
+  const renders = fullMatrix().flatMap((run) => run.states.flatMap((state) => run.sizes.map((size) => ({ config: run.config, state, size }))));
+  const sampled = renders.filter(axeSampled);
+  const width = (size) => Number(size.split('x')[0]);
+  const isPhone = (r) => width(r.size) < 600;
+  const isDesktop = (r) => width(r.size) >= 1280;
+  const plain = { layout: null, editing: false, timer: false, soundOn: false };
+
+  it('runs axe on every state, as a new tab shows it (sound prompt showing), at a phone size and at a desktop size', () => {
+    const newTab = sampled.filter((r) => keyOf(r.config) === keyOf(plain));
+    for (const state of new Set(renders.map((r) => r.state))) {
+      expect(newTab.some((r) => r.state === state && isPhone(r)), `${state} on a phone`).toBe(true);
+      expect(newTab.some((r) => r.state === state && isDesktop(r)), `${state} on a desktop`).toBe(true);
+    }
+  });
+
+  it('runs axe at just one phone size and one desktop size', () => {
+    const sizes = [...new Set(sampled.map((r) => r.size))];
+    expect(sizes.filter((size) => isPhone({ size }))).toHaveLength(1);
+    expect(sizes.filter((size) => isDesktop({ size }))).toHaveLength(1);
+    expect(sizes).toHaveLength(2);
+  });
+
+  it('samples each UI mode alone, not combined with another, which repeats what each shows', () => {
+    const modesOn = (config) => Object.keys(plain).filter((field) => config[field] !== plain[field]).length;
+    expect(sampled.every((r) => modesOn(r.config) <= 1)).toBe(true);
+  });
+
+  // Each UI mode, during a period, where everything it shows is on screen.
+  it.each([
+    ['edit mode', { editing: true }],
+    ['the timer', { timer: true }],
+    ['the sound prompt showing', { soundOn: false }],
+    ['sound already on (no sound prompt)', { soundOn: true }],
+    ...LAYOUTS.map(([layout, label]) => [`${label} Readouts`, { layout }]),
+  ])('runs axe on %s at least once, during a period', (_, mode) => {
+    const inMode = (r) => Object.entries(mode).every(([field, value]) => r.config[field] === value);
+    expect(sampled.some((r) => inMode(r) && r.state === 'period')).toBe(true);
   });
 });
 

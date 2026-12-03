@@ -1,7 +1,7 @@
 // @ts-check
 // What the School Clock's browser check renders, and how its results read: the
-// default states and sizes (clock-check.mjs), the full layout matrix and the
-// failures already ticketed (clock-check-full.mjs). Pure, so it's unit-tested;
+// default states and sizes (clock-check.mjs), the full layout matrix, which of
+// its renders get axe and the failures already ticketed (clock-check-full.mjs). Pure, so it's unit-tested;
 // the browser driving is in clock-check-browser.mjs.
 import { SETTINGS_KEY } from '../clock/clock-storage.js';
 import { LAYOUT_KEY } from '../clock/readout-layout.js';
@@ -186,4 +186,32 @@ export function storageSeed({ division, layout, settings = {} }) {
   const seed = [[SETTINGS_KEY, JSON.stringify({ division, themeHint: false, ...settings })]];
   if (layout) seed.push([LAYOUT_KEY, JSON.stringify({ readouts: layout.split(',').map((mode) => ({ mode })) })]);
   return seed;
+}
+
+/**
+ * The phone and the desktop size the full run runs axe at: the default
+ * sizes' phone and their largest desktop.
+ */
+export const AXE_SIZES = ['390x844', '1920x1080'];
+
+/** A new tab's clock: one Readout, no edit mode or timer, the sound prompt showing. @type {Config} */
+const PLAIN = { layout: null, editing: false, timer: false, soundOn: false };
+
+/** The state each UI mode is sampled in: a period, where everything a mode shows is on screen. */
+const MODE_STATE = 'period';
+
+/**
+ * Whether the full run runs axe on `render`. Most axe rules read what is in
+ * the DOM, not the screen size, so the same state at seven sizes mostly
+ * repeats one result. What can vary is contrast and the elements shown only at
+ * some sizes or in some modes, so the sample keeps those: every state as a new
+ * tab shows it (one Readout, the sound prompt showing) at one phone and one
+ * desktop size (AXE_SIZES), and each UI mode alone (edit mode, the timer,
+ * sound already on, each Readouts layout) during a period at those two sizes.
+ * Every render still gets every layout check.
+ * @param {Render} render @returns {boolean}
+ */
+export function axeSampled({ config, state, size }) {
+  const changed = /** @type {(keyof Config)[]} */ (Object.keys(PLAIN)).filter((field) => config[field] !== PLAIN[field]);
+  return AXE_SIZES.includes(size) && (changed.length === 0 || (changed.length === 1 && state === MODE_STATE));
 }
