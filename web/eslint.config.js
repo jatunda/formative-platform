@@ -22,8 +22,6 @@ export default [
       // ask through the in-app dialog (confirm-dialog.js) instead.
       'no-restricted-globals': ['error', { name: 'confirm', message: 'Use showConfirm from confirm-dialog.js.' }],
       'no-restricted-properties': ['error', { object: 'window', property: 'confirm', message: 'Use showConfirm from confirm-dialog.js.' }],
-      // Database writes go through the database modules (*database-utils.js,
-      // realtime-store.js), so each path has one writer with its error handling.
       'no-restricted-syntax': ['error',
         { selector: "CallExpression[callee.property.name='waitForTimeout']",
           message: `${FIXED_WAIT} (a locator assertion, waitForFunction, waitForResponse), not page.waitForTimeout.` },
@@ -37,6 +35,8 @@ export default [
         { selector: "ImportDeclaration[source.value=/^(node:)?timers.promises$/] ImportSpecifier[imported.name='setTimeout']",
           message: `${FIXED_WAIT}, not a sleep from timers/promises.` },
       ],
+      // Database writes go through the database modules (*database-utils.js,
+      // realtime-store.js), so each path has one writer with its error handling.
       'no-restricted-imports': ['error', {
         // Any Firebase version, so an upgrade can't quietly switch this off.
         patterns: [{
