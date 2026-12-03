@@ -4,7 +4,8 @@
 // state, Readouts layout, division and mode, chosen in the preview's own URL so
 // a reload keeps them. Pure, so it's unit-tested; clock-preview.js is the page.
 import { createClockSource } from '../clock/clock-source.js';
-import { DEFAULT_STATES, MATRIX_SIZES } from './clock-check-matrix.js';
+import { SETTINGS_KEY } from '../clock/clock-storage.js';
+import { DEFAULT_STATES, MATRIX_SIZES, storageSeed } from './clock-check-matrix.js';
 
 /**
  * @typedef {{ state: string, layout: string | null, division: 'HS' | 'MS',
@@ -97,4 +98,34 @@ export function previewSearch(options) {
  */
 export function fitScale(size, box) {
   return Math.min(1, box.width / size.width, box.height / size.height);
+}
+
+/**
+ * A device with no timer running or paused (the clock then drops the timer's
+ * length and name too). A frame in Timer mode starts one and saves it, so
+ * each render clears it: the Timer choice alone decides.
+ */
+const NO_TIMER = { timerEndsAt: null, timerPausedMs: null };
+
+/**
+ * What the preview saves on the device before its frames load, as [key, value]
+ * pairs for localStorage: clock-check's seed (storageSeed), with its settings
+ * merged over `savedSettings` (the device's saved clock settings, as stored),
+ * so the theme and the rest of what is saved show in the frames; only a timer
+ * an earlier frame started is cleared (NO_TIMER).
+ * @param {Pick<PreviewOptions, 'division' | 'layout'>} options @param {string | null} savedSettings
+ * @returns {[string, string][]}
+ */
+export function previewSeed(options, savedSettings) {
+  return storageSeed(options).map(([key, value]) => [key,
+    key === SETTINGS_KEY ? JSON.stringify({ ...readSaved(savedSettings), ...NO_TIMER, ...JSON.parse(value) }) : value]);
+}
+
+/** Saved settings as stored, or nothing when they aren't JSON (the clock then uses its defaults). @param {string | null} saved */
+function readSaved(saved) {
+  try {
+    return JSON.parse(saved ?? '{}');
+  } catch {
+    return {};
+  }
 }

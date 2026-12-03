@@ -8,10 +8,13 @@
 //
 // Like clock-check, it seeds the choice into the dev server's localStorage
 // (the clock's settings and last used Readouts) before the frames load, so
-// /clock opened elsewhere on the dev server shows it too.
+// /clock opened elsewhere on the dev server shows it too. Unlike clock-check
+// it keeps the settings already saved there (previewSeed), so a theme picked
+// in any frame, or on /clock, shows in every frame.
 import { LAYOUT_KEY } from '../clock/readout-layout.js';
-import { DEFAULT_STATES, LAYOUTS, storageSeed } from './clock-check-matrix.js';
-import { fitScale, parsePreviewOptions, previewFrames, previewSearch, stateIsValid } from './clock-preview-model.js';
+import { SETTINGS_KEY } from '../clock/clock-storage.js';
+import { DEFAULT_STATES, LAYOUTS } from './clock-check-matrix.js';
+import { fitScale, parsePreviewOptions, previewFrames, previewSearch, previewSeed, stateIsValid } from './clock-preview-model.js';
 
 /** @typedef {import('./clock-preview-model.js').PreviewOptions} PreviewOptions */
 
@@ -108,7 +111,7 @@ function render(options) {
   // A tab layout one of the frames kept would win over the seeded one.
   sessionStorage.removeItem(LAYOUT_KEY);
   localStorage.removeItem(LAYOUT_KEY);
-  for (const [key, value] of storageSeed(options)) localStorage.setItem(key, value);
+  for (const [key, value] of previewSeed(options, localStorage.getItem(SETTINGS_KEY))) localStorage.setItem(key, value);
   soundNote.hidden = !options.soundOn || navigator.userActivation?.hasBeenActive;
   loaded.clear();
   framesEl.replaceChildren(...previewFrames(options).map((frame) => {

@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { previewFrames, parsePreviewOptions, previewSearch, fitScale, stateIsValid } from '../../scripts/clock-preview-model.js';
+import { previewFrames, parsePreviewOptions, previewSearch, fitScale, stateIsValid, previewSeed } from '../../scripts/clock-preview-model.js';
+import { createSettingsStore, SETTINGS_KEY } from '../../clock/clock-storage.js';
+import { createLayoutStore } from '../../clock/readout-layout.js';
 
 describe('previewFrames', () => {
   it('shows the clock at the default sizes and the two short phones, each at its true size', () => {
@@ -72,6 +74,49 @@ describe('preview options in the URL', () => {
   it.each(['editing', 'timer', 'soundOn'])('keep %s on its own', (mode) => {
     const chosen = { state: 'period', layout: null, division: 'HS', editing: false, timer: false, soundOn: false, [mode]: true };
     expect(parsePreviewOptions(previewSearch(chosen))).toEqual(chosen);
+  });
+});
+
+describe('previewSeed', () => {
+  /** The settings and last used Readouts /clock loads on a device that already saved `saved`, after the preview seeds `options` over them. */
+  const seeded = (options, saved) => {
+    const device = new Map(saved === undefined ? [] : [[SETTINGS_KEY, saved]]);
+    for (const [key, value] of previewSeed(options, device.get(SETTINGS_KEY) ?? null)) device.set(key, value);
+    const local = { getItem: (key) => device.get(key) ?? null, setItem: (key, value) => device.set(key, value) };
+    return {
+      settings: createSettingsStore(local).load(),
+      layout: createLayoutStore({ session: { getItem: () => null, setItem: () => {} }, local }).load(),
+    };
+  };
+  const options = { ...parsePreviewOptions('?division=MS'), layout: null };
+
+  it('keeps the theme and the other settings already saved, so a non-default theme can be previewed', () => {
+    const { settings } = seeded(options, JSON.stringify({ division: 'HS', theme: 'vesper', fontSwap: 'serif', flipped: true, use24Hour: true }));
+    expect(settings).toMatchObject({ theme: 'vesper', fontSwap: 'serif', flipped: true, use24Hour: true });
+  });
+
+  it('puts the chosen division over the saved one, with the first-visit theme tip seen', () => {
+    const { settings } = seeded(options, JSON.stringify({ division: 'HS', themeHint: true }));
+    expect(settings).toMatchObject({ division: 'MS', themeHint: false });
+  });
+
+  it('seeds the chosen Readouts as the last used layout', () => {
+    const { layout } = seeded({ ...options, layout: 'countdown,clock' }, undefined);
+    expect(layout.readouts.map((r) => r.mode)).toEqual(['countdown', 'clock']);
+  });
+
+  it("drops a timer an earlier frame started, so the Timer choice alone decides whether one runs", () => {
+    const saved = { timerEndsAt: Date.now() + 60_000, timerTotalMs: 300_000, timerName: 'Quiz', timerPausedMs: null };
+    const paused = { timerEndsAt: null, timerTotalMs: 300_000, timerName: null, timerPausedMs: 120_000 };
+    for (const timer of [saved, paused]) {
+      const { settings } = seeded(options, JSON.stringify({ theme: 'vesper', ...timer }));
+      expect(settings).toMatchObject({ theme: 'vesper', timerEndsAt: null, timerTotalMs: null, timerName: null, timerPausedMs: null });
+    }
+  });
+
+  it.each(['not json', '[1,2]', 'null'])('seeds the choice alone over saved settings it cannot read (%s)', (saved) => {
+    const { settings } = seeded(options, saved);
+    expect(settings).toMatchObject({ division: 'MS', themeHint: false, theme: 'slate' });
   });
 });
 
