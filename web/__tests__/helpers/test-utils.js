@@ -18,15 +18,6 @@ export function createMockElement(tag = 'div', attributes = {}) {
 }
 
 /**
- * Wait for a specified amount of time (for async testing)
- * @param {number} ms - Milliseconds to wait
- * @returns {Promise} Promise that resolves after the delay
- */
-export function wait(ms = 0) {
-  return new Promise(resolve => setTimeout(resolve, ms));
-}
-
-/**
  * Create mock Firebase database reference
  * @param {string} path - Database path
  * @returns {Object} Mock reference object

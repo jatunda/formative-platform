@@ -39,6 +39,8 @@ Anywhere in the repo (Playwright checks and tests, unit tests, scripts), when co
 
 Not covered: a zero-delay `setTimeout` that yields to queued work, fake-clock advances, and deliberate delays that are behaviour rather than waiting (a debounce, how long a toast stays up), which tests drive with fake timers.
 
+The guard: in `web/`, ESLint's `no-restricted-syntax` rule in `eslint.config.js` (every file it lints) rejects `page.waitForTimeout`, a promise a non-zero `setTimeout` resolves, and `timers/promises`' `setTimeout`; in `functions/`, `test/no-fixed-waits.test.js` in `npm test` does the same. The browser checks wait with `waitForSettled` in `web/scripts/page-check-browser.mjs` (fonts loaded, layout unmoved across a painted frame, no colour or opacity transition part-way, nothing `aria-busy="true"`); page code that defers layout work past a frame (to a timer, say) marks the element `aria-busy="true"` until it is done, so the checks wait for it.
+
 ## Before considering any `functions/` change complete
 
 Run the link-preview function's tests (Node's built-in test runner, no emulator or network; run `npm ci` first in a fresh checkout):

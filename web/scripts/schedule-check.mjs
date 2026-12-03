@@ -44,7 +44,7 @@
 import { chromium } from 'playwright';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
-import { checkOutput, startServer, recordPageErrors, axeViolations, webDir } from './page-check-browser.mjs';
+import { checkOutput, startServer, recordPageErrors, axeViolations, waitForSettled, webDir } from './page-check-browser.mjs';
 import { parseArgs, describeFailure, classify, TAP_EXCEPTIONS } from './schedule-check-matrix.js';
 import { buildFixtureDb, TODAY } from './schedule-check-fixtures.js';
 
@@ -150,7 +150,7 @@ async function checkPage(page, url, size) {
     const [r, p] = [row.getBoundingClientRect(), pane.getBoundingClientRect()];
     return r.top >= p.top && r.bottom <= p.bottom + 1;
   }, null, { timeout: 3000 }).catch(() => {});
-  await page.waitForTimeout(300);
+  await waitForSettled(page).catch((e) => errors.push(e.message));
   const measured = await page.evaluate(([exceptionSelectors, touch]) => {
     const tables = [...document.querySelectorAll('.schedule-table, #scheduleTable')].filter((t) => t.getClientRects().length);
     /** A schedule table's name in reports: its pane's heading, or Full Schedule's Class. @param {Element} table */
@@ -253,13 +253,14 @@ async function popupViolations(page, pageViolations) {
     if (!await opener.count()) continue;
     // Scroll first and let it settle: a scroll closes the ⋮ menu (it is placed against its button).
     await opener.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(300);
+    await waitForSettled(page).catch((e) => found.push(`before opening ${name}, ${e.message}`));
     await opener.click();
     const shown = await page.locator(shows).first().waitFor({ timeout: 3000 }).then(() => true, () => false);
     if (!shown) {
       found.push(`${name} never opened`);
       continue;
     }
+    await waitForSettled(page).catch((e) => found.push(`with ${name} open, ${e.message}`));
     const added = (await axeViolations(page)).filter((v) => !pageViolations.includes(v));
     found.push(...added.map((v) => `with ${name} open, ${v}`));
     await page.keyboard.press('Escape');

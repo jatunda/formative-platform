@@ -1,13 +1,15 @@
 // @ts-check
 // What the browser layout checks share (the School Clock's, clock-check-browser.mjs,
 // and the schedule pages', schedule-check.mjs): a Vite server on 127.0.0.1 (a
-// free port) serving web/, a report folder per check, axe, page errors, and
-// stopping everything on Ctrl-C so nothing is left running.
+// free port) serving web/, a report folder per check, axe, page errors, the
+// wait for a page to settle before it is measured, and stopping everything on
+// Ctrl-C so nothing is left running.
 import { createServer } from 'vite';
 import { createRequire } from 'module';
 import { fileURLToPath } from 'url';
 import { resolve, dirname } from 'path';
 import { mkdirSync, writeFileSync, rmSync } from 'fs';
+import { pageSettled } from './page-settled.js';
 
 export const webDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const axeSource = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
@@ -87,4 +89,25 @@ export async function axeViolations(page) {
     const { violations } = await axe.run(document);
     return violations.map((v) => `${v.id}: ${v.nodes.length} node(s)`);
   });
+}
+
+/** How long a page may take to settle before its render fails. */
+const SETTLE_TIMEOUT = 5000;
+let settleWaits = 0;
+
+/**
+ * Waits until the page has settled (pageSettled in page-settled.js: fonts
+ * loaded, layout and its fitting done and a frame painted, no transition
+ * part-way, nothing aria-busy), checking once per animation frame. Call it
+ * after anything that changes the page (loading it, a click) and before
+ * measuring or running axe. Throws, saying so, if it hasn't settled within
+ * SETTLE_TIMEOUT, so a render that never settles fails rather than hanging.
+ * @param {import('playwright').Page} page
+ */
+export async function waitForSettled(page) {
+  try {
+    await page.waitForFunction(pageSettled, String(++settleWaits), { polling: 'raf', timeout: SETTLE_TIMEOUT });
+  } catch (e) {
+    throw new Error(`the page never settled within ${SETTLE_TIMEOUT}ms (${String(e.message).split('\n')[0]})`, { cause: e });
+  }
 }
