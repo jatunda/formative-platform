@@ -8,6 +8,17 @@
 // The matrix, and why it's pruned where it is, is fullMatrix() in
 // clock-check-matrix.js.
 //
+// Every render gets every layout check (scroll, stage, agenda, ring, page
+// errors), but axe runs on a sample (axeSampled() in clock-check-matrix.js):
+// most axe rules read what is in the DOM, not the screen size, so the same
+// state at seven sizes mostly repeats one result, at about a third of each
+// render's cost. What can vary is contrast and the elements shown only at some
+// sizes or in some modes, so the sample keeps every state at one phone and one
+// desktop size, and each UI mode (edit mode, the timer, the sound prompt
+// showing and not, each Readouts layout) at least once. report.json's `axe`
+// says which renders it ran on. For axe on any render, run the targeted check
+// (`npm run check:clock`), which runs it on everything it renders.
+//
 // Failures already ticketed (KNOWN_FAILURES in clock-check-matrix.js) report as
 // "known (ticket NN)" and don't fail the run; one that starts passing does (so
 // the list can't go stale: remove its entry). Prints one summary and exits 1
@@ -17,7 +28,7 @@
 // It starts its own Vite server and browsers and always stops them on exit,
 // including Ctrl-C, so nothing is left running.
 import { startClockCheck, outDir, resetOutDir, report } from './clock-check-browser.mjs';
-import { DEFAULT_STATES, fullMatrix, classify, describeFailure, parseFullArgs, fullRunFailed } from './clock-check-matrix.js';
+import { DEFAULT_STATES, fullMatrix, classify, describeFailure, parseFullArgs, fullRunFailed, axeSampled } from './clock-check-matrix.js';
 
 let jobs;
 try {
@@ -44,8 +55,9 @@ try {
     while (next < tasks.length) {
       const { run, size } = tasks[next++];
       const opts = {
-        ...run.config, states: run.states.map((name) => ({ name, query: DEFAULT_STATES[name] })),
-        division: 'HS', settings: {}, bars: 0, axe: true, shots: /** @type {const} */ ('failures'),
+        ...run.config,
+        states: run.states.map((name) => ({ name, query: DEFAULT_STATES[name], axe: axeSampled({ config: run.config, state: name, size: size.label }) })),
+        division: 'HS', settings: {}, bars: 0, axe: false, shots: /** @type {const} */ ('failures'),
       };
       const checked = await check.checkSize(opts, size, `${run.name}-`);
       for (const r of checked) {
