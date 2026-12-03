@@ -25,7 +25,11 @@ If coverage fails:
 
 Lowering `coverage.thresholds` to make a failing run pass is not an acceptable fix on its own — raising it is reserved for when coverage has genuinely improved.
 
-A School Clock (`/clock`) CSS or layout change is not done until `npm run check:clock:full` in `web/` passes: it sweeps the layout matrix, where layout bugs hide (`fullMatrix()` and the ticketed `KNOWN_FAILURES` in `web/scripts/clock-check-matrix.js`). For single screenshots, quick looks or accessibility checks, run `npm run check:clock` (options in `web/scripts/clock-check.mjs`'s header) rather than writing a new harness.
+School Clock (`/clock`) CSS or layout work has three check tiers, all in `web/`:
+
+1. **While iterating:** the live preview. With `npm run dev` running, open `/scripts/clock-preview.html`: the real clock at every matrix size at once, at one state (any `?at=`), Readouts layout, division and mode chosen at the top (kept in the preview's URL). A CSS save shows in every frame within about a second. It is dev-server only and not in the production build.
+2. **To confirm a change:** a targeted `npm run check:clock` (`--state`, `--size`, `--no-axe`; options in `web/scripts/clock-check.mjs`'s header), a few seconds. Use it for single screenshots, quick looks or accessibility checks rather than writing a new harness.
+3. **Once before merge:** `npm run check:clock:full`, the gate. A clock CSS or layout change is not done until it passes: it sweeps the layout matrix, where layout bugs hide (`fullMatrix()` and the ticketed `KNOWN_FAILURES` in `web/scripts/clock-check-matrix.js`).
 
 A Lesson Planning or Full Schedule CSS or layout change is not done until `npm run check:schedule` in `web/` passes (options, checks and fixture data in `web/scripts/schedule-check.mjs`'s header; known failures and tap-target exceptions in `schedule-check-matrix.js`); use it, not a throwaway Playwright mock-up, to check those pages' layout.
 

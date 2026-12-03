@@ -3,6 +3,8 @@
 // default states and sizes (clock-check.mjs), the full layout matrix and the
 // failures already ticketed (clock-check-full.mjs). Pure, so it's unit-tested;
 // the browser driving is in clock-check-browser.mjs.
+import { SETTINGS_KEY } from '../clock/clock-storage.js';
+import { LAYOUT_KEY } from '../clock/readout-layout.js';
 
 /** One moment per kind of state, on real 2026–27 dates (HS unless --division MS). */
 export const DEFAULT_STATES = {
@@ -21,9 +23,11 @@ export const DEFAULT_STATES = {
 export const DEFAULT_SIZES = ['1920x1080', '1440x900', '1280x720', '480x320', '390x844'];
 /** Phones shorter than 390 × 844, where the stage and the agenda's three rows have least room. */
 export const SHORT_PHONES = ['375x667', '360x740'];
+/** Every size the full run checks (and the live preview shows): the default sizes, then the short phones. */
+export const MATRIX_SIZES = [...DEFAULT_SIZES, ...SHORT_PHONES];
 
-/** The Readouts each run shows: null is a new tab's one Readout (the state's own mode). */
-const LAYOUTS = [[null, '1r'], ['countdown,clock', '2r'], ['countdown,clock,countup', '3r']];
+/** The Readouts each run (and the live preview) shows: null is a new tab's one Readout (the state's own mode). */
+export const LAYOUTS = [[null, '1r'], ['countdown,clock', '2r'], ['countdown,clock,countup', '3r']];
 
 /**
  * @typedef {{ layout: string | null, editing: boolean, timer: boolean, soundOn: boolean }} Config
@@ -43,7 +47,7 @@ const LAYOUTS = [[null, '1r'], ['countdown,clock', '2r'], ['countdown,clock,coun
  * @returns {Run[]}
  */
 export function fullMatrix() {
-  const sizes = [...DEFAULT_SIZES, ...SHORT_PHONES];
+  const sizes = MATRIX_SIZES;
   const states = Object.keys(DEFAULT_STATES).filter((s) => s !== 'unknown');
   /** @type {Run[]} */
   const runs = [];
@@ -166,4 +170,20 @@ export function describeFailure(r) {
     ...r.errors,
     ...r.violations,
   ].filter((why) => typeof why === 'string');
+}
+
+/**
+ * What a render saves on the device before the page loads, as [key, value]
+ * pairs for localStorage: the division, with the first-visit theme tip already
+ * seen (so the page shows the state itself) and any other `settings` over
+ * them, and the Readouts' modes as the last used layout (none for a new tab's
+ * one Readout). clock-check and the live preview both seed from this.
+ * @param {{ division: string, layout: string | null, settings?: object }} options
+ * @returns {[string, string][]}
+ */
+export function storageSeed({ division, layout, settings = {} }) {
+  /** @type {[string, string][]} */
+  const seed = [[SETTINGS_KEY, JSON.stringify({ division, themeHint: false, ...settings })]];
+  if (layout) seed.push([LAYOUT_KEY, JSON.stringify({ readouts: layout.split(',').map((mode) => ({ mode })) })]);
+  return seed;
 }

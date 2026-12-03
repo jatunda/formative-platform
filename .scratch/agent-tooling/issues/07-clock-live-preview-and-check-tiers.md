@@ -15,3 +15,7 @@ The check tiers get written down where agents and the teacher read them (CLAUDE.
 - [ ] A CSS change to the clock updates every frame without a manual reload
 - [ ] The production build does not include the preview page
 - [ ] CLAUDE.md and the clock check's header describe the three tiers; CLAUDE.md still makes `check:clock:full` the gate before a clock CSS or layout change is done
+
+## Comments
+
+- Implemented on `ticket/07-clock-live-preview`. Preview: `npm run dev` in `web/`, then open `/scripts/clock-preview.html` (choice kept in its query, e.g. `?state=passing&layout=countdown,clock&division=MS&editing=&timer=&sound-on=`). Logic in `web/scripts/clock-preview-model.js` (tested); page is `clock-preview.html` + `clock-preview.js`; root `build.js` drops all three from `dist/`. Like clock-check, the preview seeds the dev server's localStorage (clock settings and last used Readouts). After a reload, "Sound on" waits for one click on the preview page (browsers start sound off until a click). Verified in headless Chromium: 7 frames at true size, every control reaches every frame, choice survives reload, a CSS save restyled all frames in ~70 ms without reloading them.
