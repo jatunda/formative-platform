@@ -215,3 +215,17 @@ export function axeSampled({ config, state, size }) {
   const changed = /** @type {(keyof Config)[]} */ (Object.keys(PLAIN)).filter((field) => config[field] !== PLAIN[field]);
   return AXE_SIZES.includes(size) && (changed.length === 0 || (changed.length === 1 && state === MODE_STATE));
 }
+
+/**
+ * What the full run checks of `run` at `size` (`'390x844'`): each of its
+ * states by name, the `?at=` query that opens it, and whether axe runs on that
+ * render (axeSampled).
+ * @param {Run} run @param {string} size @returns {{ name: string, query: string, axe: boolean }[]}
+ */
+export function statesToCheck(run, size) {
+  return run.states.map((name) => ({
+    name,
+    query: DEFAULT_STATES[/** @type {keyof typeof DEFAULT_STATES} */ (name)],
+    axe: axeSampled({ config: run.config, state: name, size }),
+  }));
+}

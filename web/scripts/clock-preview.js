@@ -8,10 +8,13 @@
 //
 // Like clock-check, it seeds the choice into the dev server's localStorage
 // (the clock's settings and last used Readouts) before the frames load, so
-// /clock opened elsewhere on the dev server shows it too.
+// /clock opened elsewhere on the dev server shows it too. Unlike clock-check
+// it keeps the settings already saved there (previewSeed), so a theme picked
+// in any frame, or on /clock, shows in every frame.
 import { LAYOUT_KEY } from '../clock/readout-layout.js';
-import { DEFAULT_STATES, LAYOUTS, storageSeed } from './clock-check-matrix.js';
-import { fitScale, parsePreviewOptions, previewFrames, previewSearch } from './clock-preview-model.js';
+import { SETTINGS_KEY } from '../clock/clock-storage.js';
+import { DEFAULT_STATES, LAYOUTS } from './clock-check-matrix.js';
+import { fitScale, parsePreviewOptions, previewFrames, previewSearch, previewSeed, stateIsValid } from './clock-preview-model.js';
 
 /** @typedef {import('./clock-preview-model.js').PreviewOptions} PreviewOptions */
 
@@ -27,6 +30,7 @@ const controls = {
   soundOn: /** @type {HTMLInputElement} */ ($('soundOn')),
 };
 const customLabel = $('customLabel');
+const stateError = $('stateError');
 const soundNote = $('soundNote');
 const framesEl = $('frames');
 
@@ -35,10 +39,15 @@ for (const [layout] of LAYOUTS) controls.layout.add(new Option(layout ?? 'one (n
 
 /** Shows `options` in the controls. @param {PreviewOptions} options */
 function showOptions(options) {
-  const custom = options.state.startsWith('?');
+  const custom = !(options.state in DEFAULT_STATES);
   controls.state.value = custom ? CUSTOM : options.state;
   controls.custom.value = custom ? options.state : '';
   customLabel.hidden = !custom;
+  // Text that names no moment shows as invalid, with no frames, rather than as another state.
+  const invalid = !stateIsValid(options.state);
+  controls.custom.setCustomValidity(invalid ? 'Not a moment the clock can show' : '');
+  controls.custom.setAttribute('aria-invalid', String(invalid));
+  stateError.hidden = !invalid;
   // A layout from the URL that isn't one of the matrix's gets its own option.
   const layout = options.layout ?? '';
   if (![...controls.layout.options].some((o) => o.value === layout)) controls.layout.add(new Option(layout, layout));
@@ -102,7 +111,7 @@ function render(options) {
   // A tab layout one of the frames kept would win over the seeded one.
   sessionStorage.removeItem(LAYOUT_KEY);
   localStorage.removeItem(LAYOUT_KEY);
-  for (const [key, value] of storageSeed(options)) localStorage.setItem(key, value);
+  for (const [key, value] of previewSeed(options, localStorage.getItem(SETTINGS_KEY))) localStorage.setItem(key, value);
   soundNote.hidden = !options.soundOn || navigator.userActivation?.hasBeenActive;
   loaded.clear();
   framesEl.replaceChildren(...previewFrames(options).map((frame) => {
@@ -154,6 +163,8 @@ render(options);
 controls.state.form?.addEventListener('change', () => {
   options = readOptions();
   history.replaceState(null, '', previewSearch(options));
+  // Shows a pasted URL or bare at=… as the ?at= query it was read as, or marks it invalid.
+  showOptions(options);
   render(options);
 });
 controls.state.form?.addEventListener('submit', (event) => event.preventDefault());

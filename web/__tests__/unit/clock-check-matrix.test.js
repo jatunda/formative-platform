@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fullMatrix, describeFailure, classify, KNOWN_FAILURES, parseFullArgs, fullRunFailed, ringGapAt, storageSeed, axeSampled, LAYOUTS } from '../../scripts/clock-check-matrix.js';
+import { fullMatrix, describeFailure, classify, KNOWN_FAILURES, parseFullArgs, fullRunFailed, ringGapAt, storageSeed, axeSampled, LAYOUTS, statesToCheck } from '../../scripts/clock-check-matrix.js';
 import { createSettingsStore } from '../../clock/clock-storage.js';
 import { createLayoutStore } from '../../clock/readout-layout.js';
 
@@ -225,5 +225,26 @@ describe('storageSeed', () => {
   it('adds any other settings over the seeded ones', () => {
     const settings = createSettingsStore(deviceWith(storageSeed({ division: 'HS', layout: null, settings: { use24Hour: true } }))).load();
     expect(settings.use24Hour).toBe(true);
+  });
+});
+
+describe('statesToCheck', () => {
+  const run = (name) => fullMatrix().find((r) => r.name === name);
+
+  it("opens each of a run's states at its moment, with axe at a sampled size", () => {
+    expect(statesToCheck(run('1r'), '390x844').slice(0, 2)).toEqual([
+      { name: 'period', query: '?at=2026-11-03T10:40', axe: true },
+      { name: 'passing', query: '?at=2026-11-03T09:22', axe: true },
+    ]);
+  });
+
+  it('runs no axe at a size outside the sample', () => {
+    expect(statesToCheck(run('1r'), '480x320').map((s) => s.axe)).toEqual(run('1r').states.map(() => false));
+  });
+
+  it('runs axe on a UI mode only during a period', () => {
+    const states = statesToCheck(run('1r-edit'), '1920x1080');
+    expect(states.filter((s) => s.axe).map((s) => s.name)).toEqual(['period']);
+    expect(states.map((s) => s.name)).toEqual(run('1r-edit').states);
   });
 });

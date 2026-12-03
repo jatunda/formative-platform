@@ -39,7 +39,7 @@ Anywhere in the repo (Playwright checks and tests, unit tests, scripts), when co
 
 Not covered: a zero-delay `setTimeout` that yields to queued work, fake-clock advances, and deliberate delays that are behaviour rather than waiting (a debounce, how long a toast stays up), which tests drive with fake timers.
 
-The guard: in `web/`, ESLint's `no-restricted-syntax` rule in `eslint.config.js` (every file it lints) rejects `page.waitForTimeout`, a promise a non-zero `setTimeout` resolves, and `timers/promises`' `setTimeout`; in `functions/`, `test/no-fixed-waits.test.js` in `npm test` does the same. The browser checks wait with `waitForSettled` in `web/scripts/page-check-browser.mjs` (fonts loaded, layout unmoved across a painted frame, no colour or opacity transition part-way, nothing `aria-busy="true"`); page code that defers layout work past a frame (to a timer, say) marks the element `aria-busy="true"` until it is done, so the checks wait for it.
+The guard is one ESLint rule, `web/scripts/fixed-waits-rule.js` (its cases in `web/__tests__/helpers/fixed-wait-cases.js`). `npm run lint` applies it to everything in `web/`, and a repo-wide scan in web's test run (`web/__tests__/unit/no-fixed-waits.test.js`, so `npm run test:coverage` and CI) applies it to every `.js`/`.mjs`/`.cjs` file in the repo: `web/`, `functions/`, `scripts/`, `build.js`. `eslint-disable` comments don't switch the scan off. It rejects `waitForTimeout` however it is reached; a promise that a real non-zero `setTimeout` resolves (the timer's callback is the executor's first parameter, that parameter bound, or a function that calls it); `timers/promises` imported, required or dynamically imported; and `promisify(setTimeout)`. It allows a zero or missing delay, a timer that rejects (a timeout), a timer that does something else while the promise resolves on a real signal, and fake-clock advances. The browser checks wait with `waitForSettled` in `web/scripts/page-check-browser.mjs` (fonts loaded, layout unmoved across a painted frame, no colour or opacity transition part-way, nothing `aria-busy="true"`); page code that defers layout work past a frame (to a timer, say) marks the element `aria-busy="true"` until it is done, so the checks wait for it.
 
 ## Before considering any `functions/` change complete
 
@@ -50,7 +50,7 @@ cd functions
 npm test
 ```
 
-It must exit clean. Request handling lives in `functions/preview-handler.js` as pure functions tested with an injected fake fetch; keep `index.js` a thin Cloud Functions adapter. What deploys is the esbuild bundle of `index.js` (`functions/bundle.js` → `functions/dist/index.js`, built by the `firebase.json` predeploy hook); `test/bundle.test.js` builds it and checks it answers like the source. Never deploy as part of a change.
+It must exit clean. (The fixed-wait guard for `functions/` is the repo-wide scan in `web/`'s test run; see "Wait for completion, never a fixed time".) Request handling lives in `functions/preview-handler.js` as pure functions tested with an injected fake fetch; keep `index.js` a thin Cloud Functions adapter. What deploys is the esbuild bundle of `index.js` (`functions/bundle.js` → `functions/dist/index.js`, built by the `firebase.json` predeploy hook); `test/bundle.test.js` builds it and checks it answers like the source. Never deploy as part of a change.
 
 ## Merging a ticket branch
 
