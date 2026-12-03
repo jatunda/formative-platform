@@ -37,6 +37,16 @@ describe('preview options in the URL', () => {
     const chosen = { state: '?at=2026-11-18T10:30&speed=60', layout: 'countdown,clock,countup', division: 'MS', editing: true, timer: true, soundOn: true };
     expect(parsePreviewOptions(previewSearch(chosen))).toEqual(chosen);
   });
+
+  it('survive a reload when nothing is chosen', () => {
+    const fresh = { state: 'period', layout: null, division: 'HS', editing: false, timer: false, soundOn: false };
+    expect(parsePreviewOptions(previewSearch(fresh))).toEqual(fresh);
+  });
+
+  it.each(['editing', 'timer', 'soundOn'])('keep %s on its own', (mode) => {
+    const chosen = { state: 'period', layout: null, division: 'HS', editing: false, timer: false, soundOn: false, [mode]: true };
+    expect(parsePreviewOptions(previewSearch(chosen))).toEqual(chosen);
+  });
 });
 
 describe('fitScale', () => {
