@@ -29,6 +29,12 @@ A School Clock (`/clock`) CSS or layout change is not done until `npm run check:
 
 A Lesson Planning or Full Schedule CSS or layout change is not done until `npm run check:schedule` in `web/` passes (options, checks and fixture data in `web/scripts/schedule-check.mjs`'s header; known failures and tap-target exceptions in `schedule-check-matrix.js`); use it, not a throwaway Playwright mock-up, to check those pages' layout.
 
+## Wait for completion, never a fixed time
+
+Anywhere in the repo (Playwright checks and tests, unit tests, scripts), when code waits for something to finish, it waits on that thing, never sleeps a fixed time and hopes it is done. A sleep is slow (it always costs its full length) and flaky (too short on a slow machine). Wait on a signal or condition with a timeout that fails clearly: in Playwright, locator assertions and auto-waiting, `waitForFunction`, `waitForResponse` or a readiness signal the page sets, never `page.waitForTimeout`; in Vitest, `vi.waitFor` or fake timers (`vi.useFakeTimers` with `vi.advanceTimersByTime`), never a promise around a real non-zero `setTimeout`. If nothing observable says "done", add a signal to the code rather than a sleep to the test.
+
+Not covered: a zero-delay `setTimeout` that yields to queued work, fake-clock advances, and deliberate delays that are behaviour rather than waiting (a debounce, how long a toast stays up), which tests drive with fake timers.
+
 ## Before considering any `functions/` change complete
 
 Run the link-preview function's tests (Node's built-in test runner, no emulator or network; run `npm ci` first in a fresh checkout):
