@@ -27,7 +27,9 @@
 // exempt with `// fixed-wait-ok: <reason>` trailing on its line, or alone on
 // the line before (a trailing comment covers only its own line). The repo-wide
 // scan honours it too, though it ignores eslint-disable. Without a reason it
-// exempts nothing, and the message says so.
+// exempts nothing, and the message says so. It exempts one timer call only:
+// never a sleep factory (timers/promises, timers' promises, promisify(setTimeout)),
+// whose message then says so.
 //
 // Known limits (not caught): an executor that is a named function rather than
 // written inline, a resolver read by index (`(...args) => setTimeout(args[0], 100)`)
@@ -38,6 +40,9 @@ const PREFIX = 'Wait for completion, never a fixed time (CLAUDE.md): wait on a s
 
 /** Added to a message when a `// fixed-wait-ok` comment gives no reason. */
 const NEEDS_REASON = ' A "// fixed-wait-ok: <reason>" comment exempts a delay that is behaviour only with a reason after the colon.';
+
+/** Added to a sleep factory's message when a `// fixed-wait-ok` comment covers it. */
+const NOT_FOR_FACTORY = ' A "// fixed-wait-ok: <reason>" comment doesn\'t apply to a sleep factory, which can make any number of sleeps: for a delay that is behaviour, use a timer call and exempt that.';
 
 const messages = {
   waitForTimeout: `${PREFIX} (a locator assertion, waitForFunction, waitForResponse), not page.waitForTimeout.{{note}}`,
@@ -50,6 +55,9 @@ const messages = {
 const EXEMPTION = /^\s*fixed-wait-ok\b:?(.*)$/;
 
 const TIMERS = ['setTimeout', 'setInterval'];
+
+/** Reports of a sleep factory, which can make any number of sleeps, so an exemption doesn't cover them. */
+const SLEEP_FACTORIES = ['timersPromises', 'promisify'];
 
 /** @typedef {import('estree').Node} Node */
 /** @typedef {import('eslint').Scope.Variable} Variable */
@@ -201,10 +209,15 @@ const noFixedWaits = {
       return undefined;
     }
 
-    /** Reports a fixed wait, unless a reasoned exemption covers it. @param {Node} node @param {keyof typeof messages} messageId */
+    /**
+     * Reports a fixed wait, unless a reasoned exemption covers it. A sleep
+     * factory (timers/promises, promisify(setTimeout)) is never exempt.
+     * @param {Node} node @param {keyof typeof messages} messageId
+     */
     function report(node, messageId) {
       const exempt = exemption(node);
-      if (!exempt?.reason) context.report({ node, messageId, data: { note: exempt ? NEEDS_REASON : '' } });
+      if (SLEEP_FACTORIES.includes(messageId)) context.report({ node, messageId, data: { note: exempt ? NOT_FOR_FACTORY : '' } });
+      else if (!exempt?.reason) context.report({ node, messageId, data: { note: exempt ? NEEDS_REASON : '' } });
     }
 
     /**

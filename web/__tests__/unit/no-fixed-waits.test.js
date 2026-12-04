@@ -83,8 +83,17 @@ describe("web/'s lint rule against fixed waits", () => {
     expect(message.message).toMatch(/^Wait for completion, never a fixed time \(CLAUDE\.md\).*fixed-wait-ok.*only with a reason/);
   });
 
-  it('does not mention fixed-wait-ok when there is no such comment', async () => {
-    const [message] = await linted(SHOULD_FLAG[0].code);
+  it.each([
+    "import { setTimeout as sleep } from 'node:timers/promises'; // fixed-wait-ok: the toast stays up for 3s",
+    "import { promisify } from 'node:util';\n// fixed-wait-ok: the toast stays up for 3s\nconst sleep = promisify(setTimeout);",
+    "import { promises } from 'node:timers'; // fixed-wait-ok:",
+  ])('says fixed-wait-ok does not apply to a sleep factory, and to use a timer call (%s)', async (code) => {
+    const [message] = await linted(code);
+    expect(message.message).toMatch(/^Wait for completion, never a fixed time \(CLAUDE\.md\).*fixed-wait-ok.*doesn't apply.*timer call/);
+  });
+
+  it.each([SHOULD_FLAG[0].code, "import { setTimeout as sleep } from 'node:timers/promises';"])('does not mention fixed-wait-ok when there is no such comment (%s)', async (code) => {
+    const [message] = await linted(code);
     expect(message.message).not.toMatch(/fixed-wait-ok/);
   });
 });
