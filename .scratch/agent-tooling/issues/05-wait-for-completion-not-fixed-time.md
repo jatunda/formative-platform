@@ -60,3 +60,18 @@ Baselines: `npm run check:clock -- --no-shots` took 44s (55 renders; 30s with `-
 - `npx eslint` flagged 58/58 once and 0/30.
 - The scan test failed as expected (exit 1).
 The first round of the same check, after the missed-sleeps commit alone (50 flag + 26 pass), gave 150 findings with the same per-file result.
+
+**Review fixes, round 3 (agent-tooling tickets 05–07 review fixes, round 3).** Review and QA found exemptions that covered too much and two false negatives/positives.
+- A trailing `// fixed-wait-ok` also exempted the next line (11508f6). A comment on the line before now counts only when it is alone on its line.
+- One exemption on a sleep factory covered every sleep in the file (0970586). Imports, requires and dynamic imports of `timers/promises` and `timers`' `promises`, and `promisify(setTimeout)`, now ignore it; their message says it doesn't apply there and to use a timer call.
+- `fixed-wait-ok because …`, `fixed-wait-ok-ish` and `fixed-wait-ok::` exempted (469b93c). It now needs exactly `fixed-wait-ok:` and a reason that is not blank and doesn't start with another colon; other forms get the "needs a reason" message.
+- An exemption above a multi-line wait didn't apply when the timer was lower down (b268d24). The line before is now measured from the nearest enclosing statement's first line, or the `new Promise`'s statement.
+- A `setInterval` poll on a condition was flagged (d4462dd). A resolver called only under a condition in the timer callback (`if`/ternary branch, right of `&&`/`||`/`??`, after `if (…) return`) is a poll, for `setTimeout` and `setInterval` alike. Unconditional `setInterval(() => resolve(), 50)` and `setInterval(resolve, 50)` stay flagged. The old should-flag case "resolve called deep inside the callback" used an `if`, so it now nests the call in `try`, and the `if` form moved to should-pass.
+- Refactor (23ee0e5): `isTimer`, `isTimersModule` and `isZero` share one `bindingOf` lookup. No behaviour change.
+- `let st; st = setTimeout;` was missed (44d85ad). A variable declared without a value whose only write is one assignment now counts as set to it. Still missed, documented: aliases more than one assignment deep or written more than once, and a poll's condition is trusted.
+- No existing file in the repo is newly flagged.
+
+**Planted probes, round 3.** Every case in the table (80 should-flag, 43 should-pass) was written as its own file in `web/scripts/`, `functions/test/` and `scripts/`: 369 files. Then the files were removed and git status was clean. Results:
+- The rule run as the scan runs it (rule alone, inline config off) reported 240 findings: each should-flag file exactly once in each folder, and none of the should-pass files.
+- `npx eslint` with web/'s config flagged 80/80 once and 0/43.
+- The scan test ("finds none in any script, test or page") failed as expected (exit 1).
