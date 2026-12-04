@@ -21,10 +21,12 @@
 // that is its only write), found through ESLint's scopes.
 // Allowed: a zero-delay (or no-delay) timer, which yields to queued work, also
 // when the delay is a `const` set to 0; a timer that rejects (a timeout) or
-// does something else while the promise waits on a real signal; a poll, where
-// the callback calls the resolver only under a condition (an `if` or ternary
+// does something else while the promise waits on a real signal; a poll, a
+// setInterval or a setTimeout whose callback starts itself again, where the
+// callback calls the resolver only under a condition (an `if` or ternary
 // branch, the right of `&&`/`||`/`??`, or after an `if (…) return` in its
-// block); fake-timer advances.
+// block); fake-timer advances. A one-shot setTimeout fires once, so it is a
+// sleep whatever condition its callback checks.
 //
 // A delay that is behaviour, not waiting (how long a toast stays up), is
 // exempt with `// fixed-wait-ok: <reason>`, trailing on the line the rule
@@ -41,8 +43,9 @@
 // written inline, a resolver read by index (`(...args) => setTimeout(args[0], 100)`)
 // or stored on an object (`this.done = resolve`), an alias of a timer, timers
 // or a resolver more than one assignment deep (`const a = setTimeout; const b = a`)
-// or written more than once, and a poll's condition, which is trusted (any
-// condition counts, even one that is always true).
+// or written more than once, and a poll's condition and re-arm, which are
+// trusted (any condition counts, even one that is always true, and a re-arm
+// counts on any path, even the one that resolves).
 
 const PREFIX = 'Wait for completion, never a fixed time (CLAUDE.md): wait on a signal or condition';
 
@@ -188,7 +191,7 @@ const noFixedWaits = {
       return init?.type === 'Literal' && init.value === 0;
     }
 
-    /** A timer call with a real delay. @param {Node | null | undefined} node */
+    /** A timer call with a real delay. @param {Node | null | undefined} node @returns {node is import('estree').CallExpression} */
     function isDelayedTimer(node) {
       return node?.type === 'CallExpression' && isTimer(node.callee, TIMERS, 1) && !isZero(node.arguments[1]);
     }
@@ -232,7 +235,31 @@ const noFixedWaits = {
       if (call?.type !== 'CallExpression' || call.callee !== callee) return false;
       const path = [...sourceCode.getAncestors(node), node];
       const from = scope ? path.indexOf(scope) + 1 : 0;
-      return path.some((ancestor, i) => i >= from && isDelayedTimer(ancestor) && !underCondition(path.slice(i)));
+      return path.some((ancestor, i) => i >= from && isDelayedTimer(ancestor) && !(isPoll(ancestor) && underCondition(path.slice(i))));
+    }
+
+    /**
+     * Whether a timer call can fire more than once: a setInterval, or a
+     * setTimeout whose callback starts itself again (it reads a function that
+     * is the callback or holds the timer call: `setTimeout(tick, 50)` in tick,
+     * or `check()` in the callback check's timer runs). A one-shot setTimeout
+     * fires once, so a resolver under a condition there is still a sleep.
+     * @param {import('estree').CallExpression} timer
+     */
+    function isPoll(timer) {
+      // A delayed timer has a delay, so it has a callback.
+      const callback = timer.arguments[0];
+      if (isTimer(timer.callee, ['setInterval'], 1)) return true;
+      if (callback.type !== 'ArrowFunctionExpression' && callback.type !== 'FunctionExpression') return false;
+      const [start, end] = /** @type {[number, number]} */ (timer.range);
+      /** @param {import('eslint').Scope.Scope} scope @returns {boolean} */
+      const reads = (scope) => scope.references.some((reference) => {
+        const def = reference.resolved?.defs[0];
+        const fn = def?.type === 'FunctionName' ? def.node : def?.type === 'Variable' ? def.node.init : undefined;
+        const [from, to] = fn?.range ?? [Infinity, -Infinity];
+        return fn === callback || (/Function/.test(fn?.type ?? '') && from <= start && end <= to);
+      }) || scope.childScopes.some(reads);
+      return reads(sourceCode.getScope(callback));
     }
 
     /** Whether a statement returns when a condition holds: `if (…) return`. @param {Node} statement */
