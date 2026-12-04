@@ -24,9 +24,10 @@
 // advances.
 //
 // A delay that is behaviour, not waiting (how long a toast stays up), is
-// exempt with `// fixed-wait-ok: <reason>` on its line or the line before. The
-// repo-wide scan honours it too, though it ignores eslint-disable. Without a
-// reason it exempts nothing, and the message says so.
+// exempt with `// fixed-wait-ok: <reason>` trailing on its line, or alone on
+// the line before (a trailing comment covers only its own line). The repo-wide
+// scan honours it too, though it ignores eslint-disable. Without a reason it
+// exempts nothing, and the message says so.
 //
 // Known limits (not caught): an executor that is a named function rather than
 // written inline, a resolver read by index (`(...args) => setTimeout(args[0], 100)`)
@@ -179,9 +180,15 @@ const noFixedWaits = {
       return ancestors.slice(scope ? ancestors.indexOf(scope) + 1 : 0).some(isDelayedTimer);
     }
 
+    /** Whether a comment is alone on its line: no code before it there. @param {import('estree').Comment} comment */
+    function aloneOnLine(comment) {
+      const before = sourceCode.getTokenBefore(comment);
+      return before?.loc.end.line !== comment.loc?.start.line;
+    }
+
     /**
-     * The `// fixed-wait-ok` comment on `node`'s line or the line before, if
-     * any: whether it gives a reason.
+     * The `// fixed-wait-ok` comment that covers `node`, if any: one on its
+     * line, or alone on the line before. Whether it gives a reason.
      * @param {Node} node @returns {{ reason: boolean } | undefined}
      */
     function exemption(node) {
@@ -189,7 +196,7 @@ const noFixedWaits = {
       for (const comment of sourceCode.getAllComments()) {
         const match = comment.type === 'Line' && comment.value.match(EXEMPTION);
         const end = /** @type {import('estree').SourceLocation} */ (comment.loc).end.line;
-        if (match && (end === line || end === line - 1)) return { reason: match[1].trim() !== '' };
+        if (match && (end === line || (end === line - 1 && aloneOnLine(comment)))) return { reason: match[1].trim() !== '' };
       }
       return undefined;
     }
