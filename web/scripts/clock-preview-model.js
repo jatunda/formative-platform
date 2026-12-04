@@ -47,6 +47,17 @@ export function stateIsValid(state) {
 }
 
 /**
+ * How the custom state's input shows `state`: its validity message (empty
+ * when valid), its aria-invalid value, and whether the "Not a moment" note is
+ * hidden.
+ * @param {string} state @returns {{ validity: string, ariaInvalid: 'true' | 'false', noteHidden: boolean }}
+ */
+export function stateDisplay(state) {
+  const invalid = !stateIsValid(state);
+  return { validity: invalid ? 'Not a moment the clock can show' : '', ariaInvalid: invalid ? 'true' : 'false', noteHidden: !invalid };
+}
+
+/**
  * The state `input` names: the `?at=` query in a pasted URL (`/clock/?at=…`,
  * or a full one, less any `#fragment`), or in a bare `at=…`. Anything else is
  * kept as typed: a DEFAULT_STATES name, or text that names no moment, which

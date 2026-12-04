@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { previewFrames, parsePreviewOptions, previewSearch, fitScale, stateIsValid, previewSeed } from '../../scripts/clock-preview-model.js';
+import { previewFrames, parsePreviewOptions, previewSearch, fitScale, stateIsValid, previewSeed, stateDisplay } from '../../scripts/clock-preview-model.js';
 import { createSettingsStore, SETTINGS_KEY } from '../../clock/clock-storage.js';
 import { createLayoutStore } from '../../clock/readout-layout.js';
 
@@ -58,6 +58,17 @@ describe('previewFrames', () => {
   it('opens a custom state typed without its ?, as at=…', () => {
     expect(previewFrames(parsePreviewOptions(`?state=${encodeURIComponent('at=2026-11-18T10:30')}`))[0].src)
       .toBe('/clock/?at=2026-11-18T10:30');
+  });
+});
+
+describe('stateDisplay', () => {
+  it.each(['lunchtime', '?at=2026-13-45T10:30', 'toString'])(
+    'marks %s, which names no moment, invalid: a validity message, aria-invalid and the note shown', (state) => {
+      expect(stateDisplay(state)).toEqual({ validity: expect.stringMatching(/\S/), ariaInvalid: 'true', noteHidden: false });
+    });
+
+  it.each(['period', '?at=2026-11-18T10:30'])('shows %s, a moment, as valid, with the note hidden', (state) => {
+    expect(stateDisplay(state)).toEqual({ validity: '', ariaInvalid: 'false', noteHidden: true });
   });
 });
 

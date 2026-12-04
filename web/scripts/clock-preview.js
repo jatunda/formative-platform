@@ -14,7 +14,7 @@
 import { LAYOUT_KEY } from '../clock/readout-layout.js';
 import { SETTINGS_KEY } from '../clock/clock-storage.js';
 import { DEFAULT_STATES, LAYOUTS, isDefaultState } from './clock-check-matrix.js';
-import { fitScale, parsePreviewOptions, previewFrames, previewSearch, previewSeed, stateIsValid } from './clock-preview-model.js';
+import { fitScale, parsePreviewOptions, previewFrames, previewSearch, previewSeed, stateDisplay } from './clock-preview-model.js';
 
 /** @typedef {import('./clock-preview-model.js').PreviewOptions} PreviewOptions */
 
@@ -44,10 +44,10 @@ function showOptions(options) {
   controls.custom.value = custom ? options.state : '';
   customLabel.hidden = !custom;
   // Text that names no moment shows as invalid, with no frames, rather than as another state.
-  const invalid = !stateIsValid(options.state);
-  controls.custom.setCustomValidity(invalid ? 'Not a moment the clock can show' : '');
-  controls.custom.setAttribute('aria-invalid', String(invalid));
-  stateError.hidden = !invalid;
+  const display = stateDisplay(options.state);
+  controls.custom.setCustomValidity(display.validity);
+  controls.custom.setAttribute('aria-invalid', display.ariaInvalid);
+  stateError.hidden = display.noteHidden;
   // A layout from the URL that isn't one of the matrix's gets its own option.
   const layout = options.layout ?? '';
   if (![...controls.layout.options].some((o) => o.value === layout)) controls.layout.add(new Option(layout, layout));
