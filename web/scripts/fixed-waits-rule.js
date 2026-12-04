@@ -30,9 +30,12 @@
 //
 // A delay that is behaviour, not waiting (how long a toast stays up), is
 // exempt with `// fixed-wait-ok: <reason>`, trailing on the line the rule
-// reports, or alone on the line before the statement that holds it (or the
-// `new Promise`'s statement), however many lines it spans. A trailing comment
-// covers only its own line. It needs exactly `fixed-wait-ok:` and a reason that
+// reports, or alone on the line before the wait's own expression, however
+// many lines it spans: the `new Promise(...)` its timer is in, or the timer
+// call itself (always, and alone for an escaped resolver or withResolvers').
+// So one comment above a statement holding two waits covers at most the one
+// starting on that statement's first line. A trailing comment covers only its
+// own line. It needs exactly `fixed-wait-ok:` and a reason that
 // is not blank and doesn't start with another colon; any other
 // `// fixed-wait-ok…` exempts nothing, and the message says so. It exempts a
 // timer call, never a sleep factory (timers/promises, timers' promises,
@@ -212,11 +215,11 @@ const noFixedWaits = {
     }
 
     /**
-     * Whether the resolver, read at `node`, is what a delayed timer calls back:
-     * the callback itself, bound, or called (directly, or through call/apply)
-     * inside a function that is the callback. Only timers inside `scope` count
-     * (the executor, or anywhere for a resolver outside one).
-     * @param {Node} node @param {Node | null} scope
+     * The delayed timer call that calls back the resolver read at `node`, if
+     * any: the resolver is the callback itself, bound, or called (directly, or
+     * through call/apply) inside a function that is the callback. Only timers
+     * inside `scope` count (the executor, or anywhere for a resolver outside one).
+     * @param {Node} node @param {Node | null} scope @returns {Node | undefined}
      */
     function resolvesThroughTimer(node, scope) {
       let read = node;
@@ -226,16 +229,16 @@ const noFixedWaits = {
         read = /** @type {Node} */ (parentOf(parent));
         parent = parentOf(read);
       }
-      if (parent?.type === 'CallExpression' && parent.arguments[0] === read) return isDelayedTimer(parent);
+      if (parent?.type === 'CallExpression' && parent.arguments[0] === read) return isDelayedTimer(parent) ? parent : undefined;
       // Otherwise it counts if it is called inside what a delayed timer calls back.
       const viaCallApply = parent?.type === 'MemberExpression' && parent.object === read
         && /^(call|apply)$/.test(String(keyName(parent.property, parent.computed)));
       const callee = viaCallApply ? /** @type {Node} */ (parent) : read;
       const call = viaCallApply ? parentOf(callee) : parent;
-      if (call?.type !== 'CallExpression' || call.callee !== callee) return false;
+      if (call?.type !== 'CallExpression' || call.callee !== callee) return undefined;
       const path = [...sourceCode.getAncestors(node), node];
       const from = scope ? path.indexOf(scope) + 1 : 0;
-      return path.some((ancestor, i) => i >= from && isDelayedTimer(ancestor) && !(isPoll(ancestor) && underCondition(path.slice(i))));
+      return path.find((ancestor, i) => i >= from && isDelayedTimer(ancestor) && !(isPoll(ancestor) && underCondition(path.slice(i))));
     }
 
     /**
@@ -291,21 +294,18 @@ const noFixedWaits = {
       return before?.loc.end.line !== comment.loc?.start.line;
     }
 
-    /** The first line of the statement `node` is in (its own line if none). @param {Node} node */
-    function statementLine(node) {
-      const statement = sourceCode.getAncestors(node).filter((a) => /(Statement|Declaration)$/.test(a.type)).at(-1) ?? node;
-      return /** @type {import('estree').SourceLocation} */ (statement.loc).start.line;
-    }
+    /** The first line of a node. @param {Node} node */
+    const firstLine = (node) => /** @type {import('estree').SourceLocation} */ (node.loc).start.line;
 
     /**
      * The `// fixed-wait-ok` comment that covers `node`, if any: one on its
-     * line, or alone on the line before its statement or `executor`'s (the
-     * `new Promise` it is in). Whether it gives a reason.
-     * @param {Node} node @param {Node | null} executor @returns {{ reason: boolean } | undefined}
+     * line, or alone on the line before the first line of one of `waits` (the
+     * wait's own expressions). Whether it gives a reason.
+     * @param {Node} node @param {Node[]} waits @returns {{ reason: boolean } | undefined}
      */
-    function exemption(node, executor) {
-      const { line } = /** @type {import('estree').SourceLocation} */ (node.loc).start;
-      const above = [statementLine(node) - 1, executor ? statementLine(executor) - 1 : NaN];
+    function exemption(node, waits) {
+      const line = firstLine(node);
+      const above = waits.map((wait) => firstLine(wait) - 1);
       for (const comment of sourceCode.getAllComments()) {
         const match = comment.type === 'Line' && EXEMPTION.test(comment.value);
         const end = /** @type {import('estree').SourceLocation} */ (comment.loc).end.line;
@@ -315,12 +315,14 @@ const noFixedWaits = {
     }
 
     /**
-     * Reports a fixed wait, unless a reasoned exemption covers it. A sleep
-     * factory (timers/promises, promisify(setTimeout)) is never exempt.
-     * @param {Node} node @param {keyof typeof messages} messageId @param {Node | null} [executor]
+     * Reports a fixed wait, unless a reasoned exemption covers it: on the
+     * reported line, or alone on the line before one of `waits` (by default
+     * the reported node). A sleep factory (timers/promises,
+     * promisify(setTimeout)) is never exempt.
+     * @param {Node} node @param {keyof typeof messages} messageId @param {Node[]} [waits]
      */
-    function report(node, messageId, executor = null) {
-      const exempt = exemption(node, executor);
+    function report(node, messageId, waits = [node]) {
+      const exempt = exemption(node, waits);
       if (SLEEP_FACTORIES.includes(messageId)) context.report({ node, messageId, data: { note: exempt ? NOT_FOR_FACTORY : '' } });
       else if (!exempt?.reason) context.report({ node, messageId, data: { note: exempt ? NEEDS_REASON : '' } });
     }
@@ -328,19 +330,23 @@ const noFixedWaits = {
     /**
      * Reports each read of a resolver that a delayed timer calls back,
      * following it (when `follow`) one assignment into another variable
-     * (`done = resolve`, `const done = resolve`).
-     * @param {Variable | null | undefined} variable @param {Node | null} scope @param {boolean} follow
+     * (`done = resolve`, `const done = resolve`). The wait is the timer call,
+     * and `promise` (the `new Promise` the resolver is from) when the timer
+     * is inside it.
+     * @param {Variable | null | undefined} variable @param {Node | null} scope @param {boolean} follow @param {Node | null} promise
      */
-    function checkResolver(variable, scope, follow) {
+    function checkResolver(variable, scope, follow, promise) {
       for (const reference of variable?.references ?? []) {
         const identifier = /** @type {import('estree').Identifier} */ (reference.identifier);
         const parent = parentOf(identifier);
         if (parent?.type === 'AssignmentExpression' && parent.right === identifier && parent.left.type === 'Identifier') {
-          if (follow) checkResolver(variableOf(parent.left), null, false);
+          if (follow) checkResolver(variableOf(parent.left), null, false, promise);
         } else if (parent?.type === 'VariableDeclarator' && parent.init === identifier) {
-          if (follow) checkResolver(sourceCode.getDeclaredVariables(parent)[0], null, false);
-        } else if (resolvesThroughTimer(identifier, scope)) {
-          report(identifier, 'promiseTimer', scope);
+          if (follow) checkResolver(sourceCode.getDeclaredVariables(parent)[0], null, false, promise);
+        } else {
+          const timer = resolvesThroughTimer(identifier, scope);
+          const inside = promise && timer && sourceCode.getAncestors(timer).includes(promise);
+          if (timer) report(identifier, 'promiseTimer', inside ? [timer, promise] : [timer]);
         }
       }
     }
@@ -390,7 +396,7 @@ const noFixedWaits = {
         // new Promise(executor), or a Promise subclass's.
         const executor = node.arguments[0];
         if (executor?.type !== 'ArrowFunctionExpression' && executor?.type !== 'FunctionExpression') return;
-        checkResolver(sourceCode.getDeclaredVariables(executor).find((v) => v.defs[0]?.name === executor.params[0]), executor, true);
+        checkResolver(sourceCode.getDeclaredVariables(executor).find((v) => v.defs[0]?.name === executor.params[0]), executor, true, node);
       },
       VariableDeclarator(node) {
         // Promise.withResolvers(): its resolve destructured, or read off the result.
@@ -400,15 +406,16 @@ const noFixedWaits = {
         const variables = sourceCode.getDeclaredVariables(node);
         if (id.type === 'ObjectPattern') {
           const property = id.properties.find((p) => p.type === 'Property' && keyName(p.key, p.computed) === 'resolve');
-          checkResolver(variables.find((v) => property?.type === 'Property' && v.defs[0].name === property.value), null, true);
+          checkResolver(variables.find((v) => property?.type === 'Property' && v.defs[0].name === property.value), null, true, null);
           return;
         }
         for (const reference of variables.flatMap((v) => v.references)) {
           const identifier = /** @type {import('estree').Identifier} */ (reference.identifier);
           const member = parentOf(identifier);
           if (member?.type === 'MemberExpression' && member.object === identifier
-            && keyName(member.property, member.computed) === 'resolve' && resolvesThroughTimer(member, null)) {
-            report(member, 'promiseTimer');
+            && keyName(member.property, member.computed) === 'resolve') {
+            const timer = resolvesThroughTimer(member, null);
+            if (timer) report(member, 'promiseTimer', [timer]);
           }
         }
       },
