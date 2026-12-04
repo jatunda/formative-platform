@@ -31,7 +31,7 @@ describe('previewFrames', () => {
         .toBe('/clock/?at=2026-11-18T10:30&speed=60');
     });
 
-  it.each(['lunchtime', '?at=2026-13-45T10:30', 'at=tomorrow'])(
+  it.each(['lunchtime', '?at=2026-13-45T10:30', 'at=tomorrow', 'toString', 'constructor'])(
     'keeps %s, which names no moment, as typed, marks it invalid and opens no frames', (typed) => {
       const options = parsePreviewOptions(`?state=${encodeURIComponent(typed)}`);
       expect([options.state, stateIsValid(options.state), previewFrames(options)]).toEqual([typed, false, []]);

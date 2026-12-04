@@ -44,7 +44,7 @@
 //   3. once before merge: `npm run check:clock:full`, which stays the gate for
 //      a clock CSS or layout change.
 import { startClockCheck, outDir, resetOutDir, report } from './clock-check-browser.mjs';
-import { DEFAULT_STATES, DEFAULT_SIZES, describeFailure } from './clock-check-matrix.js';
+import { DEFAULT_STATES, DEFAULT_SIZES, describeFailure, isDefaultState } from './clock-check-matrix.js';
 
 // Chrome's zoom steps from 67% to 200%: zooming to z leaves a viewport of size / z CSS pixels.
 const ZOOMS = [0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
@@ -85,8 +85,8 @@ function parseArgs(argv) {
       const [name, query] = [s.slice(0, s.indexOf('=')), s.slice(s.indexOf('=') + 1)];
       return { name, query };
     }
-    if (!(s in DEFAULT_STATES)) throw new Error(`Unknown state ${s}; use name=?at=... for a custom one`);
-    return { name: s, query: DEFAULT_STATES[/** @type {keyof typeof DEFAULT_STATES} */ (s)] };
+    if (!isDefaultState(s)) throw new Error(`Unknown state ${s}; use name=?at=... for a custom one`);
+    return { name: s, query: DEFAULT_STATES[s] };
   });
   const sizes = (sizeArgs.length ? sizeArgs : DEFAULT_SIZES).map((s) => {
     const [width, height] = s.split('x').map(Number);

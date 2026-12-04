@@ -5,7 +5,7 @@
 // a reload keeps them. Pure, so it's unit-tested; clock-preview.js is the page.
 import { createClockSource } from '../clock/clock-source.js';
 import { SETTINGS_KEY } from '../clock/clock-storage.js';
-import { DEFAULT_STATES, MATRIX_SIZES, storageSeed } from './clock-check-matrix.js';
+import { DEFAULT_STATES, MATRIX_SIZES, isDefaultState, storageSeed } from './clock-check-matrix.js';
 
 /**
  * @typedef {{ state: string, layout: string | null, division: 'HS' | 'MS',
@@ -20,7 +20,7 @@ import { DEFAULT_STATES, MATRIX_SIZES, storageSeed } from './clock-check-matrix.
 
 /** @param {string} state a DEFAULT_STATES name or a `?at=` query */
 function stateQuery(state) {
-  return state in DEFAULT_STATES ? DEFAULT_STATES[/** @type {keyof typeof DEFAULT_STATES} */ (state)] : state;
+  return isDefaultState(state) ? DEFAULT_STATES[state] : state;
 }
 
 /**
@@ -43,7 +43,7 @@ export function previewFrames(options) {
  * @param {string} state
  */
 export function stateIsValid(state) {
-  return state in DEFAULT_STATES || createClockSource({ search: state }).simulated;
+  return isDefaultState(state) || createClockSource({ search: state }).simulated;
 }
 
 /**

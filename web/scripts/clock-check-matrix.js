@@ -229,3 +229,12 @@ export function statesToCheck(run, size) {
     axe: axeSampled({ config: run.config, state: name, size }),
   }));
 }
+
+/**
+ * Whether `name` is one of DEFAULT_STATES' own names (not one it inherits, such
+ * as toString or constructor, which `in` would also match).
+ * @param {string} name @returns {name is keyof typeof DEFAULT_STATES}
+ */
+export function isDefaultState(name) {
+  return Object.hasOwn(DEFAULT_STATES, name);
+}
