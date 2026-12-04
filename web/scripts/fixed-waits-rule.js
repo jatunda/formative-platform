@@ -20,7 +20,9 @@
 // `const { setTimeout: st } = globalThis`), found through ESLint's scopes.
 // Allowed: a zero-delay (or no-delay) timer, which yields to queued work, also
 // when the delay is a `const` set to 0; a timer that rejects (a timeout) or
-// does something else while the promise waits on a real signal; fake-timer
+// does something else while the promise waits on a real signal; a poll, where
+// the callback calls the resolver only under a condition (an `if` or ternary
+// branch, the right of `&&`/`||`/`??`, or after an `if (…) return`); fake-timer
 // advances.
 //
 // A delay that is behaviour, not waiting (how long a toast stays up), is
@@ -191,8 +193,32 @@ const noFixedWaits = {
       const callee = viaCallApply ? /** @type {Node} */ (parent) : read;
       const call = viaCallApply ? parentOf(callee) : parent;
       if (call?.type !== 'CallExpression' || call.callee !== callee) return false;
-      const ancestors = sourceCode.getAncestors(node);
-      return ancestors.slice(scope ? ancestors.indexOf(scope) + 1 : 0).some(isDelayedTimer);
+      const path = [...sourceCode.getAncestors(node), node];
+      const from = scope ? path.indexOf(scope) + 1 : 0;
+      return path.some((ancestor, i) => i >= from && isDelayedTimer(ancestor) && !underCondition(path.slice(i)));
+    }
+
+    /** Whether a statement returns when a condition holds: `if (…) return`. @param {Node} statement */
+    function isEarlyReturn(statement) {
+      if (statement.type !== 'IfStatement') return false;
+      const { consequent } = statement;
+      return (consequent.type === 'BlockStatement' ? consequent.body.at(-1) : consequent)?.type === 'ReturnStatement';
+    }
+
+    /**
+     * Whether the last node of `path` (a chain of parent to child) runs only
+     * when a condition holds: it is in an `if`'s or a ternary's branch, or on
+     * the right of `&&`, `||` or `??`, or after an `if (…) return` in its block.
+     * @param {Node[]} path
+     */
+    function underCondition(path) {
+      return path.slice(0, -1).some((parent, i) => {
+        const child = path[i + 1];
+        const branch = (parent.type === 'IfStatement' || parent.type === 'ConditionalExpression') && child !== parent.test;
+        const guarded = parent.type === 'BlockStatement'
+          && parent.body.slice(0, parent.body.indexOf(/** @type {import('estree').Statement} */ (child))).some(isEarlyReturn);
+        return branch || guarded || (parent.type === 'LogicalExpression' && child === parent.right);
+      });
     }
 
     /** Whether a comment is alone on its line: no code before it there. @param {import('estree').Comment} comment */
