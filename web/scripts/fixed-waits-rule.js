@@ -17,30 +17,32 @@
 //   timers' `promises` (the same module), and promisify(setTimeout).
 // A timer is setTimeout or setInterval, any `x.setTimeout`, one imported from
 // timers under another name, or a variable set to one (`const st = setTimeout`,
-// `const { setTimeout: st } = globalThis`), found through ESLint's scopes.
+// `const { setTimeout: st } = globalThis`, or `let st; st = setTimeout` when
+// that is its only write), found through ESLint's scopes.
 // Allowed: a zero-delay (or no-delay) timer, which yields to queued work, also
 // when the delay is a `const` set to 0; a timer that rejects (a timeout) or
 // does something else while the promise waits on a real signal; a poll, where
 // the callback calls the resolver only under a condition (an `if` or ternary
-// branch, the right of `&&`/`||`/`??`, or after an `if (…) return`); fake-timer
-// advances.
+// branch, the right of `&&`/`||`/`??`, or after an `if (…) return` in its
+// block); fake-timer advances.
 //
 // A delay that is behaviour, not waiting (how long a toast stays up), is
-// exempt with `// fixed-wait-ok: <reason>` trailing on its line, or alone on
-// the line before the statement it is in (or the `new Promise`'s statement),
-// however many lines that statement spans. A trailing comment covers only its
-// own line. The repo-wide
-// scan honours it too, though it ignores eslint-disable. It must be exactly
-// `fixed-wait-ok:` and a reason that is not blank and does not start with
-// another colon; any other `// fixed-wait-ok…` exempts nothing, and the
-// message says so. It exempts one timer call only:
-// never a sleep factory (timers/promises, timers' promises, promisify(setTimeout)),
-// whose message then says so.
+// exempt with `// fixed-wait-ok: <reason>`, trailing on the line the rule
+// reports, or alone on the line before the statement that holds it (or the
+// `new Promise`'s statement), however many lines it spans. A trailing comment
+// covers only its own line. It needs exactly `fixed-wait-ok:` and a reason that
+// is not blank and doesn't start with another colon; any other
+// `// fixed-wait-ok…` exempts nothing, and the message says so. It exempts a
+// timer call, never a sleep factory (timers/promises, timers' promises,
+// promisify(setTimeout)), whose message then says so. The repo-wide scan
+// honours it too, though it ignores eslint-disable.
 //
 // Known limits (not caught): an executor that is a named function rather than
 // written inline, a resolver read by index (`(...args) => setTimeout(args[0], 100)`)
-// or stored on an object (`this.done = resolve`), and an alias of a timer, timers
-// or a resolver more than one assignment deep (`const a = setTimeout; const b = a`).
+// or stored on an object (`this.done = resolve`), an alias of a timer, timers
+// or a resolver more than one assignment deep (`const a = setTimeout; const b = a`)
+// or written more than once, and a poll's condition, which is trusted (any
+// condition counts, even one that is always true).
 
 const PREFIX = 'Wait for completion, never a fixed time (CLAUDE.md): wait on a signal or condition';
 
@@ -118,6 +120,17 @@ const noFixedWaits = {
     }
 
     /**
+     * The value a variable declared without one gets, when its only write is
+     * one assignment (`let st; st = setTimeout`).
+     * @param {Variable} variable
+     */
+    function assignedOnce(variable) {
+      const writes = variable.references.filter((reference) => reference.isWrite());
+      const assignment = writes.length === 1 ? parentOf(/** @type {Node} */ (writes[0].identifier)) : undefined;
+      return assignment?.type === 'AssignmentExpression' ? assignment.right : undefined;
+    }
+
+    /**
      * @typedef {{ kind: 'global' }
      *   | { kind: 'import', specifier: Node, source: Node }
      *   | { kind: 'variable', name: Node, init: Node | null | undefined, declarator: import('estree').VariableDeclarator, constant: boolean }
@@ -128,8 +141,8 @@ const noFixedWaits = {
      * What an identifier is bound to, through ESLint's scopes: a global
      * (declared by the config's globals, or not at all), an import (its
      * specifier and module), a variable (its declarator, its `init` when it is
-     * `x = init` rather than destructured, and whether it is a const), or
-     * something else.
+     * `x = init` rather than destructured, or the one value assigned to it
+     * later, and whether it is a const), or something else.
      * @param {import('estree').Identifier} identifier @returns {Binding}
      */
     function bindingOf(identifier) {
@@ -138,7 +151,8 @@ const noFixedWaits = {
       if (!def) return { kind: 'global' };
       if (def.type === 'ImportBinding') return { kind: 'import', specifier: def.node, source: def.parent.source };
       if (def.type === 'Variable') {
-        return { kind: 'variable', name: def.name, init: declaratorOf(variable)?.init, declarator: def.node, constant: def.parent.kind === 'const' };
+        const init = declaratorOf(variable)?.init ?? assignedOnce(variable);
+        return { kind: 'variable', name: def.name, init, declarator: def.node, constant: def.parent.kind === 'const' };
       }
       return { kind: 'other' };
     }
