@@ -74,9 +74,6 @@ const REASONED = /^\s*fixed-wait-ok:\s*[^\s:]/;
 
 const TIMERS = ['setTimeout', 'setInterval'];
 
-/** Reports of a sleep factory, which can make any number of sleeps, so an exemption doesn't cover them. */
-const SLEEP_FACTORIES = ['timersPromises', 'promisify'];
-
 /** @typedef {import('estree').Node} Node */
 /** @typedef {import('eslint').Scope.Variable} Variable */
 
@@ -315,15 +312,17 @@ const noFixedWaits = {
     }
 
     /**
-     * Reports a fixed wait, unless a reasoned exemption covers it: on the
-     * reported line, or alone on the line before one of `waits` (by default
-     * the reported node). A sleep factory (timers/promises,
-     * promisify(setTimeout)) is never exempt.
-     * @param {Node} node @param {keyof typeof messages} messageId @param {Node[]} [waits]
+     * Reports a fixed wait, unless it is `exemptible` and a reasoned exemption
+     * covers it: on the reported line, or alone on the line before one of
+     * `waits` (by default the reported node). A sleep factory (timers/promises,
+     * promisify(setTimeout)) can make any number of sleeps, so it is reported
+     * as not exemptible.
+     * @param {Node} node @param {keyof typeof messages} messageId
+     * @param {{ waits?: Node[], exemptible?: boolean }} [options]
      */
-    function report(node, messageId, waits = [node]) {
+    function report(node, messageId, { waits = [node], exemptible = true } = {}) {
       const exempt = exemption(node, waits);
-      if (SLEEP_FACTORIES.includes(messageId)) context.report({ node, messageId, data: { note: exempt ? NOT_FOR_FACTORY : '' } });
+      if (!exemptible) context.report({ node, messageId, data: { note: exempt ? NOT_FOR_FACTORY : '' } });
       else if (!exempt?.reason) context.report({ node, messageId, data: { note: exempt ? NEEDS_REASON : '' } });
     }
 
@@ -346,7 +345,7 @@ const noFixedWaits = {
         } else {
           const timer = resolvesThroughTimer(identifier, scope);
           const inside = promise && timer && sourceCode.getAncestors(timer).includes(promise);
-          if (timer) report(identifier, 'promiseTimer', inside ? [timer, promise] : [timer]);
+          if (timer) report(identifier, 'promiseTimer', { waits: inside ? [timer, promise] : [timer] });
         }
       }
     }
@@ -358,38 +357,38 @@ const noFixedWaits = {
         const set = parent?.type === 'AssignmentExpression' && parent.left === node;
         if (name === 'waitForTimeout' && !set) report(node, 'waitForTimeout');
         // timers.promises: required, imported or dynamically imported.
-        if (name === 'promises' && isTimersModule(node.object, 1)) report(node, 'timersPromises');
+        if (name === 'promises' && isTimersModule(node.object, 1)) report(node, 'timersPromises', { exemptible: false });
       },
       'ObjectPattern > Property'(/** @type {import('estree').Property} */ node) {
         const name = keyName(node.key, node.computed);
         if (name === 'waitForTimeout') report(node, 'waitForTimeout');
         const declarator = parentOf(/** @type {Node} */ (parentOf(node)));
         if (name === 'promises' && declarator?.type === 'VariableDeclarator' && isTimersModule(declarator.init, 1)) {
-          report(node, 'timersPromises');
+          report(node, 'timersPromises', { exemptible: false });
         }
       },
       ImportDeclaration(node) {
-        if (isTimersPromises(node.source)) report(node, 'timersPromises');
+        if (isTimersPromises(node.source)) report(node, 'timersPromises', { exemptible: false });
         if (!isTimers(node.source)) return;
         for (const specifier of node.specifiers) {
           if (specifier.type === 'ImportSpecifier' && keyName(specifier.imported, false) === 'promises') {
-            report(specifier, 'timersPromises');
+            report(specifier, 'timersPromises', { exemptible: false });
           }
         }
       },
       ImportExpression(node) {
-        if (isTimersPromises(node.source)) report(node, 'timersPromises');
+        if (isTimersPromises(node.source)) report(node, 'timersPromises', { exemptible: false });
       },
       CallExpression(node) {
         const { callee } = node;
         // require('timers/promises'), or a require from createRequire.
         if (isTimersPromises(node.arguments[0])) {
-          report(node, 'timersPromises');
+          report(node, 'timersPromises', { exemptible: false });
         }
         const name = callee.type === 'Identifier' ? callee.name
           : callee.type === 'MemberExpression' ? keyName(callee.property, callee.computed) : undefined;
         if (name === 'promisify' && node.arguments[0] && isTimer(node.arguments[0], ['setTimeout'], 1)) {
-          report(node, 'promisify');
+          report(node, 'promisify', { exemptible: false });
         }
       },
       NewExpression(node) {
@@ -415,7 +414,7 @@ const noFixedWaits = {
           if (member?.type === 'MemberExpression' && member.object === identifier
             && keyName(member.property, member.computed) === 'resolve') {
             const timer = resolvesThroughTimer(member, null);
-            if (timer) report(member, 'promiseTimer', [timer]);
+            if (timer) report(member, 'promiseTimer', { waits: [timer] });
           }
         }
       },
