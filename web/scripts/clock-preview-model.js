@@ -5,7 +5,7 @@
 // a reload keeps them. Pure, so it's unit-tested; clock-preview.js is the page.
 import { createClockSource } from '../clock/clock-source.js';
 import { SETTINGS_KEY } from '../clock/clock-storage.js';
-import { DEFAULT_STATES, MATRIX_SIZES, storageSeed } from './clock-check-matrix.js';
+import { DEFAULT_STATES, MATRIX_SIZES, isDefaultState, storageSeed } from './clock-check-matrix.js';
 
 /**
  * @typedef {{ state: string, layout: string | null, division: 'HS' | 'MS',
@@ -20,7 +20,7 @@ import { DEFAULT_STATES, MATRIX_SIZES, storageSeed } from './clock-check-matrix.
 
 /** @param {string} state a DEFAULT_STATES name or a `?at=` query */
 function stateQuery(state) {
-  return state in DEFAULT_STATES ? DEFAULT_STATES[/** @type {keyof typeof DEFAULT_STATES} */ (state)] : state;
+  return isDefaultState(state) ? DEFAULT_STATES[state] : state;
 }
 
 /**
@@ -43,18 +43,31 @@ export function previewFrames(options) {
  * @param {string} state
  */
 export function stateIsValid(state) {
-  return state in DEFAULT_STATES || createClockSource({ search: state }).simulated;
+  return isDefaultState(state) || createClockSource({ search: state }).simulated;
+}
+
+/**
+ * How the custom state's input shows `state`: its validity message (empty
+ * when valid), its aria-invalid value, and whether the "Not a moment" note is
+ * hidden.
+ * @param {string} state @returns {{ validity: string, ariaInvalid: 'true' | 'false', noteHidden: boolean }}
+ */
+export function stateDisplay(state) {
+  const invalid = !stateIsValid(state);
+  return { validity: invalid ? 'Not a moment the clock can show' : '', ariaInvalid: invalid ? 'true' : 'false', noteHidden: !invalid };
 }
 
 /**
  * The state `input` names: the `?at=` query in a pasted URL (`/clock/?at=…`,
- * or a full one), or in a bare `at=…`. Anything else is kept as typed: a
- * DEFAULT_STATES name, or text that names no moment, which the preview shows
- * as invalid (stateIsValid) rather than as another state.
+ * or a full one, less any `#fragment`), or in a bare `at=…`. Anything else is
+ * kept as typed: a DEFAULT_STATES name, or text that names no moment, which
+ * the preview shows as invalid (stateIsValid) rather than as another state.
  * @param {string} input @returns {string}
  */
 function readState(input) {
-  const query = input.includes('?') ? input.slice(input.indexOf('?')) : `?${input}`;
+  // A pasted URL's #fragment is not part of its query.
+  const url = input.includes('#') ? input.slice(0, input.indexOf('#')) : input;
+  const query = url.includes('?') ? url.slice(url.indexOf('?')) : `?${url}`;
   return stateIsValid(query) ? query : input;
 }
 

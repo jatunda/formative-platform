@@ -77,6 +77,16 @@ describe("web/'s lint rule against fixed waits", () => {
     const [message] = await linted(SHOULD_FLAG[0].code);
     expect(message.message).toMatch(/^Wait for completion, never a fixed time \(CLAUDE\.md\)/);
   });
+
+  it.each(['// fixed-wait-ok:', '// fixed-wait-ok'])('says a %s comment exempts nothing without a reason', async (comment) => {
+    const [message] = await linted(`await new Promise((r) => setTimeout(r, 3000)); ${comment}`);
+    expect(message.message).toMatch(/^Wait for completion, never a fixed time \(CLAUDE\.md\).*fixed-wait-ok.*only with a reason/);
+  });
+
+  it('does not mention fixed-wait-ok when there is no such comment', async () => {
+    const [message] = await linted(SHOULD_FLAG[0].code);
+    expect(message.message).not.toMatch(/fixed-wait-ok/);
+  });
 });
 
 describe('the repo-wide scan for fixed waits', () => {
@@ -93,9 +103,33 @@ describe('the repo-wide scan for fixed waits', () => {
         SHOULD_FLAG.forEach(({ code }, i) => writeFileSync(join(root, place, `probe-${i}.mjs`), `${code}\n`));
       }
       const found = await fixedWaitsIn(root);
-      const flagged = (place) => SHOULD_FLAG.map((_, i) => found.filter((f) => f.startsWith(`${join(place, `probe-${i}.mjs`)}:1 Wait for completion`)).length);
+      const flagged = (place) => SHOULD_FLAG.map((_, i) => found.filter((f) => f.startsWith(`${join(place, `probe-${i}.mjs`)}:`) && f.includes(' Wait for completion')).length);
       for (const place of places) expect(flagged(place)).toEqual(SHOULD_FLAG.map(() => 1));
       expect(found).toHaveLength(places.length * SHOULD_FLAG.length);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('allows every case that is not a fixed wait, in web/, functions/, scripts/ and the root', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'fixed-waits-'));
+    try {
+      for (const place of ['web/__tests__/unit', 'functions/test', 'scripts', '.']) {
+        mkdirSync(join(root, place), { recursive: true });
+        SHOULD_PASS.forEach(({ code }, i) => writeFileSync(join(root, place, `probe-${i}.mjs`), `${code}\n`));
+      }
+      expect(await fixedWaitsIn(root)).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('honours a reasoned fixed-wait-ok comment, though not eslint-disable', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'fixed-waits-'));
+    try {
+      writeFileSync(join(root, 'disabled.mjs'), '// eslint-disable-next-line formative/no-fixed-waits\nawait new Promise((r) => setTimeout(r, 3000));\n');
+      writeFileSync(join(root, 'exempt.mjs'), '// fixed-wait-ok: the toast stays up for 3s\nawait new Promise((r) => setTimeout(r, 3000));\n');
+      expect((await fixedWaitsIn(root)).map((f) => f.split(' ')[0])).toEqual(['disabled.mjs:2']);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

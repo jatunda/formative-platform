@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fullMatrix, describeFailure, classify, KNOWN_FAILURES, parseFullArgs, fullRunFailed, ringGapAt, storageSeed, axeSampled, LAYOUTS, statesToCheck } from '../../scripts/clock-check-matrix.js';
+import { fullMatrix, describeFailure, classify, KNOWN_FAILURES, parseFullArgs, fullRunFailed, ringGapAt, storageSeed, axeSampled, LAYOUTS, statesToCheck, isDefaultState } from '../../scripts/clock-check-matrix.js';
 import { createSettingsStore } from '../../clock/clock-storage.js';
 import { createLayoutStore } from '../../clock/readout-layout.js';
 
@@ -247,4 +247,15 @@ describe('statesToCheck', () => {
     expect(states.filter((s) => s.axe).map((s) => s.name)).toEqual(['period']);
     expect(states.map((s) => s.name)).toEqual(run('1r-edit').states);
   });
+});
+
+describe('isDefaultState', () => {
+  it('names each default state', () => {
+    expect(['period', 'passing', 'unknown'].map(isDefaultState)).toEqual([true, true, true]);
+  });
+
+  it.each(['toString', 'constructor', 'hasOwnProperty', '__proto__', 'lunchtime', '?at=2026-11-03T10:40'])(
+    'does not take %s, which is not one of them, for a default state', (name) => {
+      expect(isDefaultState(name)).toBe(false);
+    });
 });
