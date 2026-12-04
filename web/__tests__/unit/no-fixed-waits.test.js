@@ -101,6 +101,19 @@ describe('the repo-wide scan for fixed waits', () => {
     }
   });
 
+  it('allows every case that is not a fixed wait, in web/, functions/, scripts/ and the root', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'fixed-waits-'));
+    try {
+      for (const place of ['web/__tests__/unit', 'functions/test', 'scripts', '.']) {
+        mkdirSync(join(root, place), { recursive: true });
+        SHOULD_PASS.forEach(({ code }, i) => writeFileSync(join(root, place, `probe-${i}.mjs`), `${code}\n`));
+      }
+      expect(await fixedWaitsIn(root)).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it('skips dependencies, build and coverage output, git, the issue tracker and tool output, and other file types', async () => {
     const root = mkdtempSync(join(tmpdir(), 'fixed-waits-'));
     try {
