@@ -147,6 +147,8 @@ export const SHOULD_PASS = [
   { name: 'a block-body delay through a const holding resolve, exempt with a reason on the line before the promise', code: '// fixed-wait-ok: the toast stays up for 3s\nawait new Promise((resolve) => {\n  const finish = resolve;\n  setTimeout(finish, 3000);\n});' },
   { name: 'a block-body delay through a let assigned resolve, exempt with a reason on the line before the promise', code: 'let done;\n// fixed-wait-ok: the toast stays up for 3s\nawait new Promise((r) => {\n  done = r;\n  setTimeout(done, 3000);\n});' },
   { name: 'a delay that is behaviour, exempt with a reason on the same line', code: 'await new Promise((r) => setTimeout(r, 3000)); // fixed-wait-ok: the toast stays up for 3s' },
+  { name: 'a delay exempt with a reason on its line, under a fixed-wait-ok comment with none', code: '// fixed-wait-ok\nawait new Promise((r) => setTimeout(r, 3000)); // fixed-wait-ok: the toast stays up for 3s' },
+  { name: 'a delay exempt with a reason on the line before, with a fixed-wait-ok comment with none on its line', code: '// fixed-wait-ok: the toast stays up for 3s\nawait new Promise((r) => setTimeout(r, 3000)); // fixed-wait-ok' },
   { name: 'a zero delay held in a const', code: 'const YIELD = 0; await new Promise((r) => setTimeout(r, YIELD));' },
   { name: 'setting a waitForTimeout property, or defining one', code: 'config.waitForTimeout = 1; const options = { waitForTimeout: 1 };' },
   { name: 'a waitFor that waits on a condition', code: 'await vi.waitFor(() => expect(x).toBe(1)); await page.waitForFunction(() => ready);' },

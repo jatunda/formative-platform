@@ -37,7 +37,8 @@
 // starting on that statement's first line. A trailing comment covers only its
 // own line. It needs exactly `fixed-wait-ok:` and a reason that
 // is not blank and doesn't start with another colon; any other
-// `// fixed-wait-ok…` exempts nothing, and the message says so. It exempts a
+// `// fixed-wait-ok…` exempts nothing. One reasoned comment covering the wait
+// is enough; when none of those covering it gives a reason, the message says so. It exempts a
 // timer call, never a sleep factory (timers/promises, timers' promises,
 // promisify(setTimeout)), whose message then says so. The repo-wide scan
 // honours it too, though it ignores eslint-disable.
@@ -298,20 +299,19 @@ const noFixedWaits = {
     const firstLine = (node) => /** @type {import('estree').SourceLocation} */ (node.loc).start.line;
 
     /**
-     * The `// fixed-wait-ok` comment that covers `node`, if any: one on its
-     * line, or alone on the line before the first line of one of `waits` (the
-     * wait's own expressions). Whether it gives a reason.
+     * The `// fixed-wait-ok` comments that cover `node`: one on its line, or
+     * alone on the line before the first line of one of `waits` (the wait's
+     * own expressions). Whether any covers it, and whether any gives a reason.
      * @param {Node} node @param {Node[]} waits @returns {{ reason: boolean } | undefined}
      */
     function exemption(node, waits) {
       const line = firstLine(node);
       const above = waits.map((wait) => firstLine(wait) - 1);
-      for (const comment of sourceCode.getAllComments()) {
-        const match = comment.type === 'Line' && EXEMPTION.test(comment.value);
+      const covering = sourceCode.getAllComments().filter((comment) => {
         const end = /** @type {import('estree').SourceLocation} */ (comment.loc).end.line;
-        if (match && (end === line || (above.includes(end) && aloneOnLine(comment)))) return { reason: REASONED.test(comment.value) };
-      }
-      return undefined;
+        return comment.type === 'Line' && EXEMPTION.test(comment.value) && (end === line || (above.includes(end) && aloneOnLine(comment)));
+      });
+      return covering.length ? { reason: covering.some((comment) => REASONED.test(comment.value)) } : undefined;
     }
 
     /**
