@@ -50,8 +50,11 @@
 // or a resolver more than one assignment deep (`const a = setTimeout; const b = a`)
 // or written more than once, and a poll's condition and re-arm, which are
 // trusted (any condition counts, even one that is always true, and a re-arm
-// counts on any path, even the one that resolves). A reasoned exemption inside
-// a hand-written `sleep(ms)` helper exempts every caller of the helper.
+// counts on any path, even the one that resolves; a re-arm is any reference to
+// the callback's own name, an enclosing function or a `let` assigned once, or a
+// call to the member the enclosing function is assigned to, as `this.t()`).
+// One comment exempts every wait that starts on its line. A reasoned exemption
+// inside a hand-written `sleep(ms)` helper exempts every caller of the helper.
 
 const PREFIX = 'Wait for completion, never a fixed time (CLAUDE.md): wait on a signal or condition';
 
@@ -246,7 +249,10 @@ const noFixedWaits = {
      * setTimeout whose callback starts itself again (it reads a function that
      * is the callback or holds the timer call: `setTimeout(tick, 50)` in tick,
      * or `check()` in the callback check's timer runs). A one-shot setTimeout
-     * fires once, so a resolver under a condition there is still a sleep.
+     * fires once, so a resolver under a condition there is still a sleep. The
+     * function may be a variable (set where it is declared, or assigned once
+     * later) or a member it is assigned to (`this.t = () => setTimeout(…)`,
+     * called again as `this.t()`).
      * @param {import('estree').CallExpression} timer
      */
     function isPoll(timer) {
@@ -255,14 +261,40 @@ const noFixedWaits = {
       if (isTimer(timer.callee, ['setInterval'], 1)) return true;
       if (callback.type !== 'ArrowFunctionExpression' && callback.type !== 'FunctionExpression') return false;
       const [start, end] = /** @type {[number, number]} */ (timer.range);
-      /** @param {import('eslint').Scope.Scope} scope @returns {boolean} */
-      const reads = (scope) => scope.references.some((reference) => {
-        const def = reference.resolved?.defs[0];
-        const fn = def?.type === 'FunctionName' ? def.node : def?.type === 'Variable' ? def.node.init : undefined;
+      /** @param {Node | null | undefined} fn */
+      const holds = (fn) => {
+        if (fn === callback) return true;
         const [from, to] = fn?.range ?? [Infinity, -Infinity];
-        return fn === callback || (/Function/.test(fn?.type ?? '') && from <= start && end <= to);
+        return /Function/.test(fn?.type ?? '') && from <= start && end <= to;
+      };
+      /** @param {import('eslint').Scope.Scope} scope @returns {boolean} */
+      const reads = (scope) => scope.references.some(({ resolved }) => {
+        const def = resolved?.defs[0];
+        return holds(def?.type === 'FunctionName' ? def.node : def?.type === 'Variable' ? def.node.init ?? assignedOnce(/** @type {import('eslint').Scope.Variable} */ (resolved)) : undefined);
       }) || scope.childScopes.some(reads);
-      return reads(sourceCode.getScope(callback));
+      return reads(sourceCode.getScope(callback)) || callsMemberHolding(timer, callback);
+    }
+
+    /**
+     * Whether `callback` calls the member the function holding `timer` is
+     * assigned to (`this.t = () => setTimeout(() => { … this.t(); }, 50)`).
+     * @param {Node} timer @param {Node} callback
+     */
+    function callsMemberHolding(timer, callback) {
+      const holder = [...sourceCode.getAncestors(timer)].reverse().find((ancestor) => /Function/.test(ancestor.type));
+      // No function holds a timer at module scope (a `Promise.withResolvers()` wait).
+      const slot = holder && parentOf(holder);
+      if (slot?.type !== 'AssignmentExpression' || slot.left.type !== 'MemberExpression') return false;
+      const member = sourceCode.getText(slot.left);
+      /** @param {Node} node @returns {boolean} */
+      const calls = (node) => {
+        if (node.type === 'CallExpression' && sourceCode.getText(node.callee) === member) return true;
+        // `?? []`: a node type with no visitor keys (only a custom parser's) has no children to search.
+        const keys = sourceCode.visitorKeys[node.type] ?? [];
+        const record = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (node));
+        return keys.some((key) => [record[key]].flat().some((c) => c && typeof c === 'object' && 'type' in c && calls(/** @type {Node} */ (c))));
+      };
+      return calls(callback);
     }
 
     /** Whether a statement returns when a condition holds: `if (…) return`. @param {Node} statement */

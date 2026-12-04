@@ -89,3 +89,12 @@ The first round of the same check, after the missed-sleeps commit alone (50 flag
 - The rule run as the scan runs it (rule alone, inline config off) reported 285 findings: each should-flag file exactly once in each folder, and none of the should-pass files.
 - `npx eslint` with web/'s config flagged 95/95 once and 0/51.
 - The scan test ("finds none in any script, test or page") failed as expected (exit 1).
+
+### Round 5 (final light check)
+
+- **Fixed (P2 regression from round 4):** a `setTimeout` poll that re-arms through a `let` assigned once after its declaration (`let tick; tick = () => …`) or through the member its function is assigned to (`this.t()`) was flagged as a sleep. Two should-pass cases cover it, and four should-flag cases make sure one-shot sleeps on those paths are still flagged. Mutating either new path fails the tests.
+- **Known limits recorded (P3, not changed):**
+  - One reasoned comment exempts every wait that starts on its line (e.g. two timers inside one `Promise.all([...])` line). This predates round 4. CLAUDE.md now says so.
+  - The rule treats any reference to an enclosing function or to the callback's own name as a re-arm (`log(run)`, `tick.name`). This is covered by "trusts a poll's … re-arm".
+  - `setTimeout(ok ? resolve : noop, 3000)` is not flagged. This predates round 4.
+- **Gates:** web lint, typecheck and test:coverage (4,089 tests) pass; functions `npm test` passes 20/20.
