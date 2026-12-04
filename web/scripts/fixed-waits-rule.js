@@ -25,7 +25,9 @@
 //
 // A delay that is behaviour, not waiting (how long a toast stays up), is
 // exempt with `// fixed-wait-ok: <reason>` trailing on its line, or alone on
-// the line before (a trailing comment covers only its own line). The repo-wide
+// the line before the statement it is in (or the `new Promise`'s statement),
+// however many lines that statement spans. A trailing comment covers only its
+// own line. The repo-wide
 // scan honours it too, though it ignores eslint-disable. It must be exactly
 // `fixed-wait-ok:` and a reason that is not blank and does not start with
 // another colon; any other `// fixed-wait-ok…` exempts nothing, and the
@@ -199,17 +201,25 @@ const noFixedWaits = {
       return before?.loc.end.line !== comment.loc?.start.line;
     }
 
+    /** The first line of the statement `node` is in (its own line if none). @param {Node} node */
+    function statementLine(node) {
+      const statement = sourceCode.getAncestors(node).filter((a) => /(Statement|Declaration)$/.test(a.type)).at(-1) ?? node;
+      return /** @type {import('estree').SourceLocation} */ (statement.loc).start.line;
+    }
+
     /**
      * The `// fixed-wait-ok` comment that covers `node`, if any: one on its
-     * line, or alone on the line before. Whether it gives a reason.
-     * @param {Node} node @returns {{ reason: boolean } | undefined}
+     * line, or alone on the line before its statement or `executor`'s (the
+     * `new Promise` it is in). Whether it gives a reason.
+     * @param {Node} node @param {Node | null} executor @returns {{ reason: boolean } | undefined}
      */
-    function exemption(node) {
+    function exemption(node, executor) {
       const { line } = /** @type {import('estree').SourceLocation} */ (node.loc).start;
+      const above = [statementLine(node) - 1, executor ? statementLine(executor) - 1 : NaN];
       for (const comment of sourceCode.getAllComments()) {
         const match = comment.type === 'Line' && EXEMPTION.test(comment.value);
         const end = /** @type {import('estree').SourceLocation} */ (comment.loc).end.line;
-        if (match && (end === line || (end === line - 1 && aloneOnLine(comment)))) return { reason: REASONED.test(comment.value) };
+        if (match && (end === line || (above.includes(end) && aloneOnLine(comment)))) return { reason: REASONED.test(comment.value) };
       }
       return undefined;
     }
@@ -217,10 +227,10 @@ const noFixedWaits = {
     /**
      * Reports a fixed wait, unless a reasoned exemption covers it. A sleep
      * factory (timers/promises, promisify(setTimeout)) is never exempt.
-     * @param {Node} node @param {keyof typeof messages} messageId
+     * @param {Node} node @param {keyof typeof messages} messageId @param {Node | null} [executor]
      */
-    function report(node, messageId) {
-      const exempt = exemption(node);
+    function report(node, messageId, executor = null) {
+      const exempt = exemption(node, executor);
       if (SLEEP_FACTORIES.includes(messageId)) context.report({ node, messageId, data: { note: exempt ? NOT_FOR_FACTORY : '' } });
       else if (!exempt?.reason) context.report({ node, messageId, data: { note: exempt ? NEEDS_REASON : '' } });
     }
@@ -240,7 +250,7 @@ const noFixedWaits = {
         } else if (parent?.type === 'VariableDeclarator' && parent.init === identifier) {
           if (follow) checkResolver(sourceCode.getDeclaredVariables(parent)[0], null, false);
         } else if (resolvesThroughTimer(identifier, scope)) {
-          report(identifier, 'promiseTimer');
+          report(identifier, 'promiseTimer', scope);
         }
       }
     }
