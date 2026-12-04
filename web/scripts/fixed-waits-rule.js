@@ -118,6 +118,32 @@ const noFixedWaits = {
     }
 
     /**
+     * @typedef {{ kind: 'global' }
+     *   | { kind: 'import', specifier: Node, source: Node }
+     *   | { kind: 'variable', name: Node, init: Node | null | undefined, declarator: import('estree').VariableDeclarator, constant: boolean }
+     *   | { kind: 'other' }} Binding
+     */
+
+    /**
+     * What an identifier is bound to, through ESLint's scopes: a global
+     * (declared by the config's globals, or not at all), an import (its
+     * specifier and module), a variable (its declarator, its `init` when it is
+     * `x = init` rather than destructured, and whether it is a const), or
+     * something else.
+     * @param {import('estree').Identifier} identifier @returns {Binding}
+     */
+    function bindingOf(identifier) {
+      const variable = variableOf(identifier);
+      const def = variable?.defs[0];
+      if (!def) return { kind: 'global' };
+      if (def.type === 'ImportBinding') return { kind: 'import', specifier: def.node, source: def.parent.source };
+      if (def.type === 'Variable') {
+        return { kind: 'variable', name: def.name, init: declaratorOf(variable)?.init, declarator: def.node, constant: def.parent.kind === 'const' };
+      }
+      return { kind: 'other' };
+    }
+
+    /**
      * Whether `node` is a timer (one of `names`): the global, any `x.setTimeout`,
      * one imported from timers, or a variable set to one (`aliases` assignments deep).
      * @param {Node} node @param {string[]} names @param {number} aliases
@@ -126,18 +152,16 @@ const noFixedWaits = {
     function isTimer(node, names, aliases) {
       if (node.type === 'MemberExpression') return names.includes(String(keyName(node.property, node.computed)));
       if (node.type !== 'Identifier') return false;
-      const variable = variableOf(node);
-      const def = variable?.defs[0];
-      // A global: declared by the config's globals, or not at all.
-      if (!def) return names.includes(node.name);
-      if (def.type === 'ImportBinding') {
-        return def.node.type === 'ImportSpecifier' && isTimers(def.parent.source) && names.includes(String(keyName(def.node.imported, false)));
+      const binding = bindingOf(node);
+      if (binding.kind === 'global') return names.includes(node.name);
+      if (binding.kind === 'import') {
+        const { specifier, source } = binding;
+        return specifier.type === 'ImportSpecifier' && isTimers(source) && names.includes(String(keyName(specifier.imported, false)));
       }
-      if (aliases === 0 || def.type !== 'Variable') return false;
-      const init = declaratorOf(variable)?.init;
-      if (init) return isTimer(init, names, aliases - 1);
+      if (aliases === 0 || binding.kind !== 'variable') return false;
+      if (binding.init) return isTimer(binding.init, names, aliases - 1);
       // const { setTimeout: st } = globalThis
-      const property = parentOf(def.name);
+      const property = parentOf(binding.name);
       return property?.type === 'Property' && names.includes(String(keyName(property.key, property.computed)));
     }
 
@@ -145,8 +169,8 @@ const noFixedWaits = {
     function isZero(delay) {
       if (delay === undefined || (delay.type === 'Literal' && delay.value === 0)) return true;
       if (delay.type !== 'Identifier') return false;
-      const def = variableOf(delay)?.defs[0];
-      const init = def?.type === 'Variable' && def.parent.kind === 'const' ? def.node.init : undefined;
+      const binding = bindingOf(delay);
+      const init = binding.kind === 'variable' && binding.constant ? binding.declarator.init : undefined;
       return init?.type === 'Literal' && init.value === 0;
     }
 
@@ -165,10 +189,9 @@ const noFixedWaits = {
       if (node?.type === 'ImportExpression') return isTimers(node.source);
       if (node?.type === 'CallExpression') return isTimers(node.arguments[0]);
       if (node?.type !== 'Identifier') return false;
-      const variable = variableOf(node);
-      const def = variable?.defs[0];
-      if (def?.type === 'ImportBinding') return isTimers(def.parent.source);
-      return aliases > 0 && isTimersModule(declaratorOf(variable)?.init, aliases - 1);
+      const binding = bindingOf(node);
+      if (binding.kind === 'import') return isTimers(binding.source);
+      return binding.kind === 'variable' && aliases > 0 && isTimersModule(binding.init, aliases - 1);
     }
 
     /**
