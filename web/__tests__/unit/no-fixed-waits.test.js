@@ -78,7 +78,7 @@ describe("web/'s lint rule against fixed waits", () => {
     expect(message.message).toMatch(/^Wait for completion, never a fixed time \(CLAUDE\.md\)/);
   });
 
-  it.each(['// fixed-wait-ok:', '// fixed-wait-ok'])('says a %s comment exempts nothing without a reason', async (comment) => {
+  it.each(['// fixed-wait-ok:', '// fixed-wait-ok', '// fixed-wait-ok because the toast stays up', '// fixed-wait-ok-ish', '// fixed-wait-ok::', '// fixed-wait-ok:: x'])('says a %s comment exempts nothing without a reason', async (comment) => {
     const [message] = await linted(`await new Promise((r) => setTimeout(r, 3000)); ${comment}`);
     expect(message.message).toMatch(/^Wait for completion, never a fixed time \(CLAUDE\.md\).*fixed-wait-ok.*only with a reason/);
   });

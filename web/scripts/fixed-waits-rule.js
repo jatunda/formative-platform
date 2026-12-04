@@ -26,8 +26,10 @@
 // A delay that is behaviour, not waiting (how long a toast stays up), is
 // exempt with `// fixed-wait-ok: <reason>` trailing on its line, or alone on
 // the line before (a trailing comment covers only its own line). The repo-wide
-// scan honours it too, though it ignores eslint-disable. Without a reason it
-// exempts nothing, and the message says so. It exempts one timer call only:
+// scan honours it too, though it ignores eslint-disable. It must be exactly
+// `fixed-wait-ok:` and a reason that is not blank and does not start with
+// another colon; any other `// fixed-wait-ok…` exempts nothing, and the
+// message says so. It exempts one timer call only:
 // never a sleep factory (timers/promises, timers' promises, promisify(setTimeout)),
 // whose message then says so.
 //
@@ -51,8 +53,11 @@ const messages = {
   promisify: `${PREFIX}, not promisify(setTimeout), which is a sleep.{{note}}`,
 };
 
-/** The exemption comment's text: `fixed-wait-ok`, then (for it to count) a colon and a reason. */
-const EXEMPTION = /^\s*fixed-wait-ok\b:?(.*)$/;
+/** A comment that tries to be the exemption: it starts `fixed-wait-ok`. */
+const EXEMPTION = /^\s*fixed-wait-ok/;
+
+/** The exemption that counts: exactly `fixed-wait-ok:`, then a reason that is not blank or another colon. */
+const REASONED = /^\s*fixed-wait-ok:\s*[^\s:]/;
 
 const TIMERS = ['setTimeout', 'setInterval'];
 
@@ -202,9 +207,9 @@ const noFixedWaits = {
     function exemption(node) {
       const { line } = /** @type {import('estree').SourceLocation} */ (node.loc).start;
       for (const comment of sourceCode.getAllComments()) {
-        const match = comment.type === 'Line' && comment.value.match(EXEMPTION);
+        const match = comment.type === 'Line' && EXEMPTION.test(comment.value);
         const end = /** @type {import('estree').SourceLocation} */ (comment.loc).end.line;
-        if (match && (end === line || (end === line - 1 && aloneOnLine(comment)))) return { reason: match[1].trim() !== '' };
+        if (match && (end === line || (end === line - 1 && aloneOnLine(comment)))) return { reason: REASONED.test(comment.value) };
       }
       return undefined;
     }
