@@ -48,13 +48,15 @@ export function stateIsValid(state) {
 
 /**
  * The state `input` names: the `?at=` query in a pasted URL (`/clock/?at=…`,
- * or a full one), or in a bare `at=…`. Anything else is kept as typed: a
- * DEFAULT_STATES name, or text that names no moment, which the preview shows
- * as invalid (stateIsValid) rather than as another state.
+ * or a full one, less any `#fragment`), or in a bare `at=…`. Anything else is
+ * kept as typed: a DEFAULT_STATES name, or text that names no moment, which
+ * the preview shows as invalid (stateIsValid) rather than as another state.
  * @param {string} input @returns {string}
  */
 function readState(input) {
-  const query = input.includes('?') ? input.slice(input.indexOf('?')) : `?${input}`;
+  // A pasted URL's #fragment is not part of its query.
+  const url = input.includes('#') ? input.slice(0, input.indexOf('#')) : input;
+  const query = url.includes('?') ? url.slice(url.indexOf('?')) : `?${url}`;
   return stateIsValid(query) ? query : input;
 }
 

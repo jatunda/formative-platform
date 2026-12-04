@@ -46,6 +46,15 @@ describe('previewFrames', () => {
     expect([stateIsValid('passing'), stateIsValid('?at=2026-11-18T10:30')]).toEqual([true, true]);
   });
 
+  it.each([
+    ['https://x/clock?at=2026-11-18T10:30#frag', '/clock/?at=2026-11-18T10:30'],
+    ['/clock/?at=2026-11-18T10:30&speed=60#top', '/clock/?at=2026-11-18T10:30&speed=60'],
+    ['at=2026-11-18T10:30#', '/clock/?at=2026-11-18T10:30'],
+  ])('opens a custom state pasted with a #fragment, %s, at its query without the fragment', (pasted, src) => {
+    const options = parsePreviewOptions(`?state=${encodeURIComponent(pasted)}`);
+    expect([stateIsValid(options.state), previewFrames(options)[0]?.src]).toEqual([true, src]);
+  });
+
   it('opens a custom state typed without its ?, as at=…', () => {
     expect(previewFrames(parsePreviewOptions(`?state=${encodeURIComponent('at=2026-11-18T10:30')}`))[0].src)
       .toBe('/clock/?at=2026-11-18T10:30');
