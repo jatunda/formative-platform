@@ -48,5 +48,8 @@ export const SHOULD_PASS = [
   { name: 'setTimeout handed to something other than promisify', code: 'expect(setTimeout).toHaveBeenCalledTimes(1);' },
   { name: 'fake-timer advances', code: 'vi.advanceTimersByTime(100); await clock.advance(100);' },
   { name: 'other timers/ modules and promisify of something else', code: "import { setTimeout } from 'node:timers'; import { promisify } from 'node:util'; const read = promisify(readFile);" },
+  { name: 'an executor with no parameters, so nothing it resolves', code: 'await new Promise(() => setTimeout(done, 100));' },
+  { name: 'resolve as a computed key, not called', code: 'await new Promise((resolve) => setTimeout(() => table[resolve], 100));' },
+  { name: 'a member of resolve named by a variable, which may be anything', code: 'await new Promise((resolve) => setTimeout(() => resolve[key](), 100));' },
   { name: 'a waitFor that waits on a condition', code: 'await vi.waitFor(() => expect(x).toBe(1)); await page.waitForFunction(() => ready);' },
 ];

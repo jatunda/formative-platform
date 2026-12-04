@@ -84,7 +84,7 @@ const noFixedWaits = {
       if (parent?.type === 'CallExpression' && parent.arguments[0] === node) return isDelayedTimer(parent);
       // Otherwise it counts if it is called inside what a delayed setTimeout calls back.
       const viaCallApply = parent?.type === 'MemberExpression' && parent.object === node
-        && ['call', 'apply'].includes(keyName(parent.property, parent.computed) ?? '');
+        && /^(call|apply)$/.test(String(keyName(parent.property, parent.computed)));
       const callee = viaCallApply ? /** @type {Node} */ (parent) : node;
       const call = viaCallApply ? parentOf(callee) : parent;
       if (call?.type !== 'CallExpression' || call.callee !== callee) return false;
