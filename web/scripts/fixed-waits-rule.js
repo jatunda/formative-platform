@@ -6,7 +6,8 @@
 // __tests__/helpers/fixed-wait-cases.js.
 //
 // A fixed wait is any of:
-// - Playwright's waitForTimeout, however it is reached;
+// - Playwright's waitForTimeout, read or called however it is reached (not
+//   set: `config.waitForTimeout = 1`, `{ waitForTimeout: 1 }`);
 // - a promise that a real non-zero timer (setTimeout or setInterval) resolves:
 //   the timer's callback is the resolver, the resolver bound, or a function
 //   that calls it. The resolver is a `new X(executor)`'s first parameter (so a
@@ -17,9 +18,15 @@
 // A timer is setTimeout or setInterval, any `x.setTimeout`, one imported from
 // timers under another name, or a variable set to one (`const st = setTimeout`,
 // `const { setTimeout: st } = globalThis`), found through ESLint's scopes.
-// Allowed: a zero-delay (or no-delay) timer, which yields to queued work; a
-// timer that rejects (a timeout) or does something else while the promise
-// waits on a real signal; fake-timer advances.
+// Allowed: a zero-delay (or no-delay) timer, which yields to queued work, also
+// when the delay is a `const` set to 0; a timer that rejects (a timeout) or
+// does something else while the promise waits on a real signal; fake-timer
+// advances.
+//
+// A delay that is behaviour, not waiting (how long a toast stays up), is
+// exempt with `// fixed-wait-ok: <reason>` on its line or the line before. The
+// repo-wide scan honours it too, though it ignores eslint-disable. Without a
+// reason it exempts nothing, and the message says so.
 //
 // Known limits (not caught): an executor that is a named function rather than
 // written inline, a resolver read by index (`(...args) => setTimeout(args[0], 100)`)
@@ -28,12 +35,18 @@
 
 const PREFIX = 'Wait for completion, never a fixed time (CLAUDE.md): wait on a signal or condition';
 
+/** Added to a message when a `// fixed-wait-ok` comment gives no reason. */
+const NEEDS_REASON = ' A "// fixed-wait-ok: <reason>" comment exempts a delay that is behaviour only with a reason after the colon.';
+
 const messages = {
-  waitForTimeout: `${PREFIX} (a locator assertion, waitForFunction, waitForResponse), not page.waitForTimeout.`,
-  promiseTimer: `${PREFIX} (vi.waitFor, or fake timers with vi.advanceTimersByTime), not a promise a real setTimeout or setInterval resolves.`,
-  timersPromises: `${PREFIX}, not a sleep from timers/promises (or timers' promises).`,
-  promisify: `${PREFIX}, not promisify(setTimeout), which is a sleep.`,
+  waitForTimeout: `${PREFIX} (a locator assertion, waitForFunction, waitForResponse), not page.waitForTimeout.{{note}}`,
+  promiseTimer: `${PREFIX} (vi.waitFor, or fake timers with vi.advanceTimersByTime), not a promise a real setTimeout or setInterval resolves.{{note}}`,
+  timersPromises: `${PREFIX}, not a sleep from timers/promises (or timers' promises).{{note}}`,
+  promisify: `${PREFIX}, not promisify(setTimeout), which is a sleep.{{note}}`,
 };
+
+/** The exemption comment's text: `fixed-wait-ok`, then (for it to count) a colon and a reason. */
+const EXEMPTION = /^\s*fixed-wait-ok\b:?(.*)$/;
 
 const TIMERS = ['setTimeout', 'setInterval'];
 
@@ -110,11 +123,18 @@ const noFixedWaits = {
       return property?.type === 'Property' && names.includes(String(keyName(property.key, property.computed)));
     }
 
-    /** A timer call with a real delay: given, and not the literal 0. @param {Node | null | undefined} node */
+    /** Whether a timer's delay is zero: missing, the literal 0, or a const set to it. @param {Node | undefined} delay */
+    function isZero(delay) {
+      if (delay === undefined || (delay.type === 'Literal' && delay.value === 0)) return true;
+      if (delay.type !== 'Identifier') return false;
+      const def = variableOf(delay)?.defs[0];
+      const init = def?.type === 'Variable' && def.parent.kind === 'const' ? def.node.init : undefined;
+      return init?.type === 'Literal' && init.value === 0;
+    }
+
+    /** A timer call with a real delay. @param {Node | null | undefined} node */
     function isDelayedTimer(node) {
-      if (node?.type !== 'CallExpression' || !isTimer(node.callee, TIMERS, 1)) return false;
-      const delay = node.arguments[1];
-      return delay !== undefined && !(delay.type === 'Literal' && delay.value === 0);
+      return node?.type === 'CallExpression' && isTimer(node.callee, TIMERS, 1) && !isZero(node.arguments[1]);
     }
 
     /**
@@ -160,6 +180,27 @@ const noFixedWaits = {
     }
 
     /**
+     * The `// fixed-wait-ok` comment on `node`'s line or the line before, if
+     * any: whether it gives a reason.
+     * @param {Node} node @returns {{ reason: boolean } | undefined}
+     */
+    function exemption(node) {
+      const { line } = /** @type {import('estree').SourceLocation} */ (node.loc).start;
+      for (const comment of sourceCode.getAllComments()) {
+        const match = comment.type === 'Line' && comment.value.match(EXEMPTION);
+        const end = /** @type {import('estree').SourceLocation} */ (comment.loc).end.line;
+        if (match && (end === line || end === line - 1)) return { reason: match[1].trim() !== '' };
+      }
+      return undefined;
+    }
+
+    /** Reports a fixed wait, unless a reasoned exemption covers it. @param {Node} node @param {keyof typeof messages} messageId */
+    function report(node, messageId) {
+      const exempt = exemption(node);
+      if (!exempt?.reason) context.report({ node, messageId, data: { note: exempt ? NEEDS_REASON : '' } });
+    }
+
+    /**
      * Reports each read of a resolver that a delayed timer calls back,
      * following it (when `follow`) one assignment into another variable
      * (`done = resolve`, `const done = resolve`).
@@ -174,7 +215,7 @@ const noFixedWaits = {
         } else if (parent?.type === 'VariableDeclarator' && parent.init === identifier) {
           if (follow) checkResolver(sourceCode.getDeclaredVariables(parent)[0], null, false);
         } else if (resolvesThroughTimer(identifier, scope)) {
-          context.report({ node: identifier, messageId: 'promiseTimer' });
+          report(identifier, 'promiseTimer');
         }
       }
     }
@@ -182,40 +223,42 @@ const noFixedWaits = {
     return {
       MemberExpression(node) {
         const name = keyName(node.property, node.computed);
-        if (name === 'waitForTimeout') context.report({ node, messageId: 'waitForTimeout' });
+        const parent = parentOf(node);
+        const set = parent?.type === 'AssignmentExpression' && parent.left === node;
+        if (name === 'waitForTimeout' && !set) report(node, 'waitForTimeout');
         // timers.promises: required, imported or dynamically imported.
-        if (name === 'promises' && isTimersModule(node.object, 1)) context.report({ node, messageId: 'timersPromises' });
+        if (name === 'promises' && isTimersModule(node.object, 1)) report(node, 'timersPromises');
       },
       'ObjectPattern > Property'(/** @type {import('estree').Property} */ node) {
         const name = keyName(node.key, node.computed);
-        if (name === 'waitForTimeout') context.report({ node, messageId: 'waitForTimeout' });
+        if (name === 'waitForTimeout') report(node, 'waitForTimeout');
         const declarator = parentOf(/** @type {Node} */ (parentOf(node)));
         if (name === 'promises' && declarator?.type === 'VariableDeclarator' && isTimersModule(declarator.init, 1)) {
-          context.report({ node, messageId: 'timersPromises' });
+          report(node, 'timersPromises');
         }
       },
       ImportDeclaration(node) {
-        if (isTimersPromises(node.source)) context.report({ node, messageId: 'timersPromises' });
+        if (isTimersPromises(node.source)) report(node, 'timersPromises');
         if (!isTimers(node.source)) return;
         for (const specifier of node.specifiers) {
           if (specifier.type === 'ImportSpecifier' && keyName(specifier.imported, false) === 'promises') {
-            context.report({ node: specifier, messageId: 'timersPromises' });
+            report(specifier, 'timersPromises');
           }
         }
       },
       ImportExpression(node) {
-        if (isTimersPromises(node.source)) context.report({ node, messageId: 'timersPromises' });
+        if (isTimersPromises(node.source)) report(node, 'timersPromises');
       },
       CallExpression(node) {
         const { callee } = node;
         // require('timers/promises'), or a require from createRequire.
         if (isTimersPromises(node.arguments[0])) {
-          context.report({ node, messageId: 'timersPromises' });
+          report(node, 'timersPromises');
         }
         const name = callee.type === 'Identifier' ? callee.name
           : callee.type === 'MemberExpression' ? keyName(callee.property, callee.computed) : undefined;
         if (name === 'promisify' && node.arguments[0] && isTimer(node.arguments[0], ['setTimeout'], 1)) {
-          context.report({ node, messageId: 'promisify' });
+          report(node, 'promisify');
         }
       },
       NewExpression(node) {
@@ -240,7 +283,7 @@ const noFixedWaits = {
           const member = parentOf(identifier);
           if (member?.type === 'MemberExpression' && member.object === identifier
             && keyName(member.property, member.computed) === 'resolve' && resolvesThroughTimer(member, null)) {
-            context.report({ node: member, messageId: 'promiseTimer' });
+            report(member, 'promiseTimer');
           }
         }
       },

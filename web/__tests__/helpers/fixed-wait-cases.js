@@ -55,6 +55,14 @@ export const SHOULD_FLAG = [
   { name: 'Promise.withResolvers()’s .resolve as the setTimeout callback', code: 'const w = Promise.withResolvers(); setTimeout(w.resolve, 100); await w.promise;' },
   { name: 'Promise.withResolvers()’s .resolve called in a setTimeout callback', code: 'const w = Promise.withResolvers(); setTimeout(() => w.resolve(), 100); await w.promise;' },
   { name: 'a resolver that escapes into variables assigned to each other', code: 'let a, b; const p = new Promise((r) => { a = r; }); b = a; a = b; setTimeout(a, 100); await p;' },
+  { name: 'a fixed-wait-ok comment with no reason', code: '// fixed-wait-ok:\nawait new Promise((r) => setTimeout(r, 3000));' },
+  { name: 'a fixed-wait-ok comment with no colon or reason, on the same line', code: 'await new Promise((r) => setTimeout(r, 3000)); // fixed-wait-ok' },
+  { name: 'a fixed-wait-ok comment two lines above', code: '// fixed-wait-ok: the toast stays up for 3s\n\nawait new Promise((r) => setTimeout(r, 3000));' },
+  { name: 'a delay held in a let set to 0, which may change', code: 'let delay = 0; await new Promise((r) => setTimeout(r, delay));' },
+  { name: 'a fixed-wait-ok block comment, which is not the exemption', code: '/* fixed-wait-ok: the toast stays up for 3s */ await new Promise((r) => setTimeout(r, 3000));' },
+  { name: 'a delay held in a const that is not 0', code: 'const DELAY = 100; await new Promise((r) => setTimeout(r, DELAY));' },
+  { name: 'waitForTimeout assigned to a variable', code: 'let wait; wait = page.waitForTimeout;' },
+  { name: 'waitForTimeout called after it is set', code: 'page.waitForTimeout = fake; await page.waitForTimeout(300);' },
 ];
 
 /** @type {{ name: string, code: string }[]} Not fixed waits: nothing is reported. */
@@ -84,5 +92,9 @@ export const SHOULD_PASS = [
   { name: 'an aliased setTimeout that resolves nothing', code: 'const st = setTimeout; st(tick, 100);' },
   { name: 'a resolver that escapes the executor and waits on a real signal', code: "let done; new Promise((r) => { done = r; }); emitter.once('done', done); setTimeout(() => log('slow'), 100);" },
   { name: 'Promise.withResolvers resolving on a real signal, with a timeout that rejects', code: "const w = Promise.withResolvers(); emitter.once('done', w.resolve); setTimeout(w.reject, 5000); const { resolve, reject } = Promise.withResolvers(); emitter.once('ok', resolve); setTimeout(() => reject(new Error('timed out')), 5000);" },
+  { name: 'a delay that is behaviour, exempt with a reason on the line before', code: '// fixed-wait-ok: the toast stays up for 3s, which is behaviour\nawait new Promise((r) => setTimeout(r, 3000)); toast.remove();' },
+  { name: 'a delay that is behaviour, exempt with a reason on the same line', code: 'await new Promise((r) => setTimeout(r, 3000)); // fixed-wait-ok: the toast stays up for 3s' },
+  { name: 'a zero delay held in a const', code: 'const YIELD = 0; await new Promise((r) => setTimeout(r, YIELD));' },
+  { name: 'setting a waitForTimeout property, or defining one', code: 'config.waitForTimeout = 1; const options = { waitForTimeout: 1 };' },
   { name: 'a waitFor that waits on a condition', code: 'await vi.waitFor(() => expect(x).toBe(1)); await page.waitForFunction(() => ready);' },
 ];
