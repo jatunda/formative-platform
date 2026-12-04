@@ -30,18 +30,19 @@
 //
 // A delay that is behaviour, not waiting (how long a toast stays up), is
 // exempt with `// fixed-wait-ok: <reason>`, trailing on the line the rule
-// reports, or alone on the line before the wait's own expression, however
-// many lines it spans: the `new Promise(...)` its timer is in, or the timer
-// call itself (always, and alone for an escaped resolver or withResolvers').
-// So one comment above a statement holding two waits covers at most the one
-// starting on that statement's first line. A trailing comment covers only its
-// own line. It needs exactly `fixed-wait-ok:` and a reason that
-// is not blank and doesn't start with another colon; any other
-// `// fixed-wait-ok…` exempts nothing. One reasoned comment covering the wait
-// is enough; when none of those covering it gives a reason, the message says so. It exempts a
-// timer call, never a sleep factory (timers/promises, timers' promises,
-// promisify(setTimeout)), whose message then says so. The repo-wide scan
-// honours it too, though it ignores eslint-disable.
+// reports (it covers only that line), or alone on the line before the wait's
+// own expression, however many lines it spans: the `new Promise(...)` its
+// timer is in, or the timer call itself (always, and alone for an escaped
+// resolver or withResolvers'). So one comment above a statement holding two
+// waits covers at most the one that starts on that statement's first line.
+// It needs exactly `fixed-wait-ok:` and a reason that is not blank and doesn't
+// start with another colon; any other `// fixed-wait-ok…` exempts nothing.
+// One reasoned comment covering the wait is enough; when none of those
+// covering it gives a reason, the message says so. Only a timer-resolved
+// promise and a waitForTimeout read or call are exemptible (each report says
+// whether); a sleep factory (timers/promises, timers' promises,
+// promisify(setTimeout)) never is, and its message then says so. The
+// repo-wide scan honours it too, though it ignores eslint-disable.
 //
 // Known limits (not caught): an executor that is a named function rather than
 // written inline, a resolver read by index (`(...args) => setTimeout(args[0], 100)`)
@@ -49,7 +50,8 @@
 // or a resolver more than one assignment deep (`const a = setTimeout; const b = a`)
 // or written more than once, and a poll's condition and re-arm, which are
 // trusted (any condition counts, even one that is always true, and a re-arm
-// counts on any path, even the one that resolves).
+// counts on any path, even the one that resolves). A reasoned exemption inside
+// a hand-written `sleep(ms)` helper exempts every caller of the helper.
 
 const PREFIX = 'Wait for completion, never a fixed time (CLAUDE.md): wait on a signal or condition';
 
