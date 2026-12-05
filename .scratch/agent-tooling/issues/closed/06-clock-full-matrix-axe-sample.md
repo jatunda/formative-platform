@@ -1,6 +1,6 @@
 # 06: Full matrix runs axe on a representative sample, not all 1,694 renders
 
-Status: ready-for-agent
+Status: closed
 
 **What to build:** `check:clock:full` runs axe on every one of its 1,694 renders, about a third of each render's cost (0.27s of 0.8s), though most axe rules depend on what is in the DOM, not the screen size, so the same state at seven sizes mostly repeats one result. The full run instead runs axe on a sample that keeps what can differ: each state at one phone size and one desktop size, plus each UI mode once (edit mode, the timer, the sound prompt showing and not, each Readouts layout). Every render still gets every layout check (scroll, stage, agenda, ring, page errors).
 
@@ -28,3 +28,5 @@ Status: ready-for-agent
 **Layout checks unchanged.** Each before run and each after run has the same 68 failing renders with the same pass/fail per render. The only per-field differences are a few px in `stage`/`agenda` on 6 to 8 `break`-state renders. The two before runs also differ from each other on those renders by the same amount (pre-existing jitter in that state). Axe found no violations on any of the 1,694 renders before the change, so the set of axe ids is empty both for the full set and for the sample. That means the sample is not yet tested against a real violation that only appears at some sizes. In this container `check:clock:full` already fails 68 renders at 184d6cc (mostly "scrolls sideways", `KNOWN_FAILURES` empty). That is pre-existing and not from this ticket.
 
 **Review fix (agent-tooling tickets 05–07 review fixes, 8c8ad21).** The per-render state list that `clock-check-full.mjs` built inline (name, `?at=` query, axe flag) is now `statesToCheck(run, size)` in `clock-check-matrix.js`. It is unit-tested (moments and axe at a sampled size, no axe outside the sample, a UI mode's axe only during a period), and the script calls it. `check:clock:full` was not re-run, per the fix instructions.
+
+Merged in https://github.com/jatunda/formative-platform/pull/1.
