@@ -1,6 +1,6 @@
 # 05: Checks and tests wait for completion, never a fixed time
 
-Status: ready-for-agent
+Status: closed
 
 **What to build:** Anywhere a check or test sleeps a fixed time to let something finish, it waits for the thing itself instead: done as soon as it is done, and failing with a clear timeout rather than hanging when it never is. Sleeping is both slow (every wait costs its full length) and flaky (too short on a slow machine). The rule then holds going forward, for any Playwright test, unit test or script added anywhere in the repo. CLAUDE.md already states it ("Wait for completion, never a fixed time"); this ticket makes CI enforce it.
 
@@ -98,3 +98,5 @@ The first round of the same check, after the missed-sleeps commit alone (50 flag
   - The rule treats any reference to an enclosing function or to the callback's own name as a re-arm (`log(run)`, `tick.name`). This is covered by "trusts a poll's … re-arm".
   - `setTimeout(ok ? resolve : noop, 3000)` is not flagged. This predates round 4.
 - **Gates:** web lint, typecheck and test:coverage (4,089 tests) pass; functions `npm test` passes 20/20.
+
+Merged in https://github.com/jatunda/formative-platform/pull/1.

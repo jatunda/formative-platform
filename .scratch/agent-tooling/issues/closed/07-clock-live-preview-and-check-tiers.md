@@ -1,6 +1,6 @@
 # 07: Live multi-size preview of the clock for CSS work, and the check tiers written down
 
-Status: ready-for-agent
+Status: closed
 
 **What to build:** While working on the School Clock's CSS, the fastest feedback is looking, not a pass/fail run. A dev-server-only page shows the real `/clock` side by side at the matrix sizes (the default sizes plus the short phones), each frame at its true CSS-pixel size scaled down to fit, all at one chosen state (any `?at=`), Readouts layout, division and mode (edit mode, timer, sound prompt). A CSS edit shows at every size within about a second through Vite's hot reload. It ships nowhere: not in the production build.
 
@@ -29,3 +29,5 @@ The check tiers get written down where agents and the teacher read them (CLAUDE.
 - `#fragment` (833a356). A pasted URL's fragment is dropped before its query is read, so `https://x/clock?at=2026-11-18T10:30#frag` opens `/clock/?at=2026-11-18T10:30`.
 - Invalid-state display (3206a4f). `stateDisplay` in `clock-preview-model.js` decides the custom input's validity message, its `aria-invalid` and whether the note shows, and has tests. `clock-preview.js` applies the result.
 - Checked in headless Chromium against the dev-server preview. `?state=toString` and `?state=constructor`, whether in the URL or typed, give 0 frames, `aria-invalid="true"`, a validity message and the note shown. The `#frag` URL, typed or in the URL, gives 7 frames at `/clock/?at=2026-11-18T10:30` with no error. `passing` gives 7 frames.
+
+Merged in https://github.com/jatunda/formative-platform/pull/1.
