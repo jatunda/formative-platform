@@ -1,9 +1,12 @@
 import js from '@eslint/js';
 import globals from 'globals';
+// CLAUDE.md's "Wait for completion, never a fixed time" (also scanned repo-wide by __tests__/unit/no-fixed-waits.test.js).
+import { fixedWaitsConfig } from './scripts/fixed-waits-rule.js';
 
 export default [
   { ignores: ['dist/', 'coverage/', 'node_modules/'] },
   js.configs.recommended,
+  fixedWaitsConfig,
   {
     languageOptions: {
       ecmaVersion: 'latest',

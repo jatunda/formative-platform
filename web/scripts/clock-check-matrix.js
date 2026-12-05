@@ -1,8 +1,10 @@
 // @ts-check
 // What the School Clock's browser check renders, and how its results read: the
-// default states and sizes (clock-check.mjs), the full layout matrix and the
-// failures already ticketed (clock-check-full.mjs). Pure, so it's unit-tested;
+// default states and sizes (clock-check.mjs), the full layout matrix, which of
+// its renders get axe and the failures already ticketed (clock-check-full.mjs). Pure, so it's unit-tested;
 // the browser driving is in clock-check-browser.mjs.
+import { SETTINGS_KEY } from '../clock/clock-storage.js';
+import { LAYOUT_KEY } from '../clock/readout-layout.js';
 
 /** One moment per kind of state, on real 2026–27 dates (HS unless --division MS). */
 export const DEFAULT_STATES = {
@@ -21,9 +23,11 @@ export const DEFAULT_STATES = {
 export const DEFAULT_SIZES = ['1920x1080', '1440x900', '1280x720', '480x320', '390x844'];
 /** Phones shorter than 390 × 844, where the stage and the agenda's three rows have least room. */
 export const SHORT_PHONES = ['375x667', '360x740'];
+/** Every size the full run checks (and the live preview shows): the default sizes, then the short phones. */
+export const MATRIX_SIZES = [...DEFAULT_SIZES, ...SHORT_PHONES];
 
-/** The Readouts each run shows: null is a new tab's one Readout (the state's own mode). */
-const LAYOUTS = [[null, '1r'], ['countdown,clock', '2r'], ['countdown,clock,countup', '3r']];
+/** The Readouts each run (and the live preview) shows: null is a new tab's one Readout (the state's own mode). */
+export const LAYOUTS = [[null, '1r'], ['countdown,clock', '2r'], ['countdown,clock,countup', '3r']];
 
 /**
  * @typedef {{ layout: string | null, editing: boolean, timer: boolean, soundOn: boolean }} Config
@@ -43,7 +47,7 @@ const LAYOUTS = [[null, '1r'], ['countdown,clock', '2r'], ['countdown,clock,coun
  * @returns {Run[]}
  */
 export function fullMatrix() {
-  const sizes = [...DEFAULT_SIZES, ...SHORT_PHONES];
+  const sizes = MATRIX_SIZES;
   const states = Object.keys(DEFAULT_STATES).filter((s) => s !== 'unknown');
   /** @type {Run[]} */
   const runs = [];
@@ -166,4 +170,71 @@ export function describeFailure(r) {
     ...r.errors,
     ...r.violations,
   ].filter((why) => typeof why === 'string');
+}
+
+/**
+ * What a render saves on the device before the page loads, as [key, value]
+ * pairs for localStorage: the division, with the first-visit theme tip already
+ * seen (so the page shows the state itself) and any other `settings` over
+ * them, and the Readouts' modes as the last used layout (none for a new tab's
+ * one Readout). clock-check and the live preview both seed from this.
+ * @param {{ division: string, layout: string | null, settings?: object }} options
+ * @returns {[string, string][]}
+ */
+export function storageSeed({ division, layout, settings = {} }) {
+  /** @type {[string, string][]} */
+  const seed = [[SETTINGS_KEY, JSON.stringify({ division, themeHint: false, ...settings })]];
+  if (layout) seed.push([LAYOUT_KEY, JSON.stringify({ readouts: layout.split(',').map((mode) => ({ mode })) })]);
+  return seed;
+}
+
+/**
+ * The phone and the desktop size the full run runs axe at: the default
+ * sizes' phone and their largest desktop.
+ */
+export const AXE_SIZES = ['390x844', '1920x1080'];
+
+/** A new tab's clock: one Readout, no edit mode or timer, the sound prompt showing. @type {Config} */
+const PLAIN = { layout: null, editing: false, timer: false, soundOn: false };
+
+/** The state each UI mode is sampled in: a period, where everything a mode shows is on screen. */
+const MODE_STATE = 'period';
+
+/**
+ * Whether the full run runs axe on `render`. Most axe rules read what is in
+ * the DOM, not the screen size, so the same state at seven sizes mostly
+ * repeats one result. What can vary is contrast and the elements shown only at
+ * some sizes or in some modes, so the sample keeps those: every state as a new
+ * tab shows it (one Readout, the sound prompt showing) at one phone and one
+ * desktop size (AXE_SIZES), and each UI mode alone (edit mode, the timer,
+ * sound already on, each Readouts layout) during a period at those two sizes.
+ * Every render still gets every layout check.
+ * @param {Render} render @returns {boolean}
+ */
+export function axeSampled({ config, state, size }) {
+  const changed = /** @type {(keyof Config)[]} */ (Object.keys(PLAIN)).filter((field) => config[field] !== PLAIN[field]);
+  return AXE_SIZES.includes(size) && (changed.length === 0 || (changed.length === 1 && state === MODE_STATE));
+}
+
+/**
+ * What the full run checks of `run` at `size` (`'390x844'`): each of its
+ * states by name, the `?at=` query that opens it, and whether axe runs on that
+ * render (axeSampled).
+ * @param {Run} run @param {string} size @returns {{ name: string, query: string, axe: boolean }[]}
+ */
+export function statesToCheck(run, size) {
+  return run.states.map((name) => ({
+    name,
+    query: DEFAULT_STATES[/** @type {keyof typeof DEFAULT_STATES} */ (name)],
+    axe: axeSampled({ config: run.config, state: name, size }),
+  }));
+}
+
+/**
+ * Whether `name` is one of DEFAULT_STATES' own names (not one it inherits, such
+ * as toString or constructor, which `in` would also match).
+ * @param {string} name @returns {name is keyof typeof DEFAULT_STATES}
+ */
+export function isDefaultState(name) {
+  return Object.hasOwn(DEFAULT_STATES, name);
 }

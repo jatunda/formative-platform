@@ -6,10 +6,8 @@
 // the server; it also runs on Ctrl-C, so nothing is left running.
 import { resolve } from 'path';
 import { chromium } from 'playwright';
-import { SETTINGS_KEY } from '../clock/clock-storage.js';
-import { LAYOUT_KEY } from '../clock/readout-layout.js';
-import { describeFailure, ringGapAt } from './clock-check-matrix.js';
-import { checkOutput, startServer, recordPageErrors, axeViolations } from './page-check-browser.mjs';
+import { describeFailure, ringGapAt, storageSeed } from './clock-check-matrix.js';
+import { checkOutput, startServer, recordPageErrors, axeViolations, waitForSettled } from './page-check-browser.mjs';
 
 /** ring-geometry.js as the page's server serves it, for the ring check inside the page. */
 const RING_GEOMETRY_URL = '/clock/ring-geometry.js';
@@ -18,10 +16,11 @@ const RING_GEOMETRY_URL = '/clock/ring-geometry.js';
 export const { outDir, resetOutDir, report } = checkOutput('.clock-check');
 
 /**
- * @typedef {import('./clock-check-matrix.js').Config & { states: { name: string, query: string }[],
+ * @typedef {import('./clock-check-matrix.js').Config & { states: { name: string, query: string, axe?: boolean }[],
  *   division: string, settings: object, bars: number, axe: boolean, shots: boolean | 'failures' }} CheckOptions
  * The Config (e.g. layout 'countdown,clock') plus how to check it;
- * `shots: 'failures'` saves only failing renders.
+ * `shots: 'failures'` saves only failing renders. A state's own `axe`, when
+ * given, says whether axe runs on it in place of the options' `axe`.
  */
 
 /** Starts the server; browsers launch on first use (sound-on needs its own). */
@@ -52,9 +51,8 @@ export async function startClockCheck() {
   async function checkSize(opts, size, prefix = '') {
     const browser = await browserFor(opts.soundOn);
     const context = await browser.newContext({ viewport: { width: size.width, height: size.height } });
-    // Skip the first-visit prompts so each render shows the state itself.
-    const seeded = JSON.stringify({ division: opts.division, themeHint: false, ...opts.settings });
-    await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [SETTINGS_KEY, seeded]);
+    // The division and Readouts, with the first-visit prompts skipped so each render shows the state itself.
+    await context.addInitScript((seed) => seed.forEach(([key, value]) => localStorage.setItem(key, value)), storageSeed(opts));
     // A phone's browser bars shrink the initial containing block (what html's
     // height: 100% resolves against) but not 100vh, which stays the full screen.
     // Everything below the visible height is under the bars.
@@ -65,15 +63,11 @@ export async function startClockCheck() {
         else new MutationObserver((_, observer) => { if (document.documentElement) { shrink(); observer.disconnect(); } }).observe(document, { childList: true });
       }, opts.bars);
     }
-    if (opts.layout) {
-      const layout = { readouts: opts.layout.split(',').map((mode) => ({ mode })) };
-      await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [LAYOUT_KEY, JSON.stringify(layout)]);
-    }
     const results = [];
     try {
       for (const state of opts.states) {
         const page = await context.newPage();
-        const result = await checkPage(page, base + state.query, opts, ringGapAt(size.label));
+        const result = await checkPage(page, base + state.query, { ...opts, axe: state.axe ?? opts.axe }, ringGapAt(size.label));
         const file = `${prefix}${state.name}-${size.label}.png`;
         const shot = opts.shots === true || (opts.shots === 'failures' && !result.ok);
         if (shot) await page.screenshot({ path: resolve(outDir, file) });
@@ -106,7 +100,8 @@ async function checkPage(page, url, opts, ringGap) {
     const readouts = page.getByRole('button', { name: 'Readouts', exact: true });
     if (await readouts.isVisible()) await readouts.click();
   }
-  await page.waitForTimeout(400);
+  // Fonts loaded, ring-fit done and painted, after the timer and edit mode opened.
+  await waitForSettled(page).catch((e) => errors.push(e.message));
   const scroll = await page.evaluate(() => ({
     x: document.documentElement.scrollWidth > innerWidth,
     y: document.documentElement.scrollHeight > innerHeight,
@@ -167,5 +162,5 @@ async function checkPage(page, url, opts, ringGap) {
   }, opts.bars);
   const violations = opts.axe ? await axeViolations(page) : [];
   const checked = { scroll, stage, agenda, overlaps, errors, violations };
-  return { ok: describeFailure(checked).length === 0, ...checked };
+  return { ok: describeFailure(checked).length === 0, ...checked, axe: opts.axe };
 }
