@@ -1,6 +1,6 @@
 # 01: Class column and Class filter on the Practice Sets list
 
-Status: ready-for-agent
+Status: closed
 
 **What to build:** On the Practice Sets page, the teacher can see which Classes each Practice Set belongs to and narrow the list to one Class. A Practice Set has no Class of its own: it belongs to every Class its Questions are tagged with (see the Practice Set entry in `CONTEXT.md`). Questions with no Class, or tagged with a Class that no longer exists, add no Class. An empty Practice Set belongs to none.
 
