@@ -175,6 +175,24 @@ export function createElement(tag, className = "", textContent = "") {
 }
 
 /**
+ * Append one <option> per Class to a Class dropdown, A–Z by name, value the
+ * Class id. Every Class filter (Questions page, Question picker, Practice
+ * Sets page) lists Classes in this order.
+ * @param {HTMLSelectElement} select
+ * @param {Record<string, { name?: string }> | null | undefined} classes
+ */
+export function appendClassOptions(select, classes) {
+  Object.entries(classes || {})
+    .sort(([, a], [, b]) => (a.name || '').localeCompare(b.name || ''))
+    .forEach(([classId, classData]) => {
+      const option = document.createElement('option');
+      option.value = classId;
+      option.textContent = classData.name || '';
+      select.appendChild(option);
+    });
+}
+
+/**
  * Create a button with up arrow (↑) with minimized width
  * @param {() => void} onClick - The click handler function
  * @returns {HTMLButtonElement} The created button element with up arrow

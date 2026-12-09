@@ -13,6 +13,7 @@ import {
   getAllQuestionSlugs
 } from './question-database-utils.js';
 import { deriveQuestionLabel } from './question-label.js';
+import { appendClassOptions } from './ui-components.js';
 
 /**
  * Invert the slug -> questionId index into questionId -> [slugs]
@@ -103,14 +104,7 @@ export async function main() {
   const topicFilter = document.getElementById('topicFilter');
 
   const classes = (await getClasses()) || {};
-  Object.entries(classes)
-    .sort(([, a], [, b]) => (a.name || '').localeCompare(b.name || ''))
-    .forEach(([classId, classData]) => {
-      const option = document.createElement('option');
-      option.value = classId;
-      option.textContent = classData.name;
-      classFilter.appendChild(option);
-    });
+  appendClassOptions(classFilter, classes);
 
   const refresh = () => renderQuestionList(listEl, classes, { classId: classFilter.value, topic: topicFilter.value });
 

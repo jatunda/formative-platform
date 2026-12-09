@@ -13,9 +13,34 @@ vi.mock('../../practice-set-database-utils.js', () => ({
   getAllPracticeSetSlugs: (...args) => mockGetAllPracticeSetSlugs(...args),
 }));
 
+const mockGetClasses = vi.fn(async () => ({}));
+vi.mock('../../database-utils.js', () => ({
+  getClasses: (...args) => mockGetClasses(...args),
+}));
+
+const mockGetAllQuestions = vi.fn(async () => null);
+vi.mock('../../question-database-utils.js', () => ({
+  getAllQuestions: (...args) => mockGetAllQuestions(...args),
+}));
+
+function rowTitles() {
+  return [...document.querySelectorAll('#practiceSetList tr')].map((tr) => tr.cells[0].textContent);
+}
+
+/** @param {string} value */
+function chooseClass(value) {
+  const select = /** @type {HTMLSelectElement} */ (document.getElementById('classFilter'));
+  select.value = value;
+  select.dispatchEvent(new Event('change'));
+}
+
 describe('practice-set-manager', () => {
   beforeEach(() => {
-    document.body.innerHTML = '<div id="practiceSetList"></div><button id="newPracticeSetBtn"></button>';
+    document.body.innerHTML = `
+      <select id="classFilter"><option value="">All classes</option></select>
+      <div id="practiceSetList"></div><button id="newPracticeSetBtn"></button>`;
+    mockGetClasses.mockReset().mockResolvedValue({ c2: { name: 'AP CSP' }, c1: { name: 'AP CSA' } });
+    mockGetAllQuestions.mockReset().mockResolvedValue({ qa: { classId: 'c1' }, qp: { classId: 'c2' } });
     mockCreateNewPracticeSet.mockClear();
     mockGetAllPracticeSets.mockReset().mockResolvedValue(null);
     mockGetAllPracticeSetSlugs.mockReset().mockResolvedValue({});
@@ -64,6 +89,55 @@ describe('practice-set-manager', () => {
       await main();
 
       expect(document.getElementById('practiceSetList').textContent).toContain('(untitled)');
+    });
+
+    it("shows each set's Classes A-Z in a Class column, empty when it has none", async () => {
+      mockGetAllPracticeSets.mockResolvedValue({
+        abc: { title: 'Mixed', questionIds: ['qp', 'qa'] },
+        def: { title: 'Empty', questionIds: [] },
+      });
+
+      await main();
+
+      const cells = [...document.querySelectorAll('#practiceSetList tr')].map((tr) => tr.cells[1].textContent);
+      expect(rowTitles()).toEqual(['Empty', 'Mixed']);
+      expect(cells).toEqual(['', 'AP CSA, AP CSP']);
+    });
+
+    it('offers All classes, each Class A-Z, then No class in the Class filter', async () => {
+      await main();
+      const options = [...document.getElementById('classFilter').options].map((o) => o.textContent);
+      expect(options).toEqual(['All classes', 'AP CSA', 'AP CSP', 'No class']);
+    });
+
+    it('narrows the list to the chosen Class, or to sets with no Class', async () => {
+      mockGetAllPracticeSets.mockResolvedValue({
+        abc: { title: 'CSA set', questionIds: ['qa'] },
+        def: { title: 'CSP set', questionIds: ['qp'] },
+        ghi: { title: 'Empty set', questionIds: [] },
+      });
+      await main();
+
+      chooseClass('c2');
+      await vi.waitFor(() => expect(rowTitles()).toEqual(['CSP set']));
+
+      const noClass = [...document.getElementById('classFilter').options].find((o) => o.textContent === 'No class');
+      chooseClass(noClass.value);
+      await vi.waitFor(() => expect(rowTitles()).toEqual(['Empty set']));
+
+      chooseClass('');
+      await vi.waitFor(() => expect(rowTitles()).toEqual(['CSA set', 'CSP set', 'Empty set']));
+    });
+
+    it('says so when the chosen Class matches no set', async () => {
+      mockGetAllPracticeSets.mockResolvedValue({ abc: { title: 'CSA set', questionIds: ['qa'] } });
+      await main();
+
+      chooseClass('c2');
+
+      await vi.waitFor(() =>
+        expect(document.getElementById('practiceSetList').textContent).toContain('No practice sets match this filter'));
+      expect(document.querySelector('#practiceSetList table')).toBeNull();
     });
 
     it('creates a new practice set and navigates to its editor when New Practice Set is clicked', async () => {
