@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { listPracticeSets, ALL_CLASSES, NO_CLASS } from '../../practice-set-list.js';
+import { describe, it, expect, beforeEach } from 'vitest';
+import { listPracticeSets, createListPrefsStore, LIST_PREFS_KEY, ALL_CLASSES, NO_CLASS, SORTS } from '../../practice-set-list.js';
 
 const classes = {
   csa: { name: 'AP CSA' },
@@ -96,5 +96,98 @@ describe('listPracticeSets', () => {
       filter: 'nameless',
     });
     expect(rows.map((row) => row.classNames)).toEqual([['', 'AP CSA']]);
+  });
+
+  describe('sorting', () => {
+    const sortSets = {
+      s1: { title: 'zeta mixed', questionIds: ['qp', 'qa'] },
+      s2: { title: 'Alpha CSP', questionIds: ['qp'] },
+      s3: { title: 'beta untagged', questionIds: ['qNone'] },
+      s4: { title: 'Gamma CSA', questionIds: ['qa'] },
+      s5: { title: 'aardvark empty', questionIds: [] },
+    };
+    const slugs = { 'alpha': 's2', 'gamma-2': 's4', 'gamma': 's4' };
+
+    /** @param {string} sort @param {string} [filter] */
+    const sorted = (sort, filter = ALL_CLASSES) =>
+      listPracticeSets({ practiceSets: sortSets, questions, classes, filter, sort, slugs })
+        .map((row) => `${row.group ?? ''}|${row.title}|${row.classNames.join(',')}`);
+
+    it('Name sorts A-Z by title, ignoring case', () => {
+      expect(sorted(SORTS.NAME)).toEqual([
+        '|aardvark empty|', '|Alpha CSP|AP CSP', '|beta untagged|', '|Gamma CSA|AP CSA', '|zeta mixed|AP CSA,AP CSP',
+      ]);
+    });
+
+    it('Class groups by Class A-Z, repeats a mixed set under each Class, and puts sets with no Class last', () => {
+      expect(sorted(SORTS.CLASS)).toEqual([
+        'AP CSA|Gamma CSA|AP CSA',
+        'AP CSA|zeta mixed|AP CSA,AP CSP',
+        'AP CSP|Alpha CSP|AP CSP',
+        'AP CSP|zeta mixed|AP CSA,AP CSP',
+        '|aardvark empty|',
+        '|beta untagged|',
+      ]);
+    });
+
+    it('Class with one Class chosen shows just that Class group', () => {
+      expect(sorted(SORTS.CLASS, 'csp')).toEqual([
+        'AP CSP|Alpha CSP|AP CSP',
+        'AP CSP|zeta mixed|AP CSA,AP CSP',
+      ]);
+    });
+
+    it('Class with No class chosen shows just the sets with no Class', () => {
+      expect(sorted(SORTS.CLASS, NO_CLASS)).toEqual(['|aardvark empty|', '|beta untagged|']);
+    });
+
+    it('No URL first puts sets without a URL first, A-Z by title within each part', () => {
+      expect(sorted(SORTS.NO_URL_FIRST)).toEqual([
+        '|aardvark empty|', '|beta untagged|', '|zeta mixed|AP CSA,AP CSP', '|Alpha CSP|AP CSP', '|Gamma CSA|AP CSA',
+      ]);
+    });
+
+    it("gives each row its set's URL slugs, A-Z", () => {
+      const rows = listPracticeSets({ practiceSets: sortSets, questions, classes, filter: ALL_CLASSES, sort: SORTS.NAME, slugs });
+      expect(rows.find((row) => row.id === 's4').slugs).toEqual(['gamma', 'gamma-2']);
+      expect(rows.find((row) => row.id === 's1').slugs).toEqual([]);
+    });
+  });
+});
+
+describe('createListPrefsStore', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('starts at All classes, sorted by Name', () => {
+    expect(createListPrefsStore(localStorage).load(classes)).toEqual({ filter: ALL_CLASSES, sort: SORTS.NAME });
+  });
+
+  it('remembers the filter and sort for the next visit', () => {
+    createListPrefsStore(localStorage).save({ filter: 'csp', sort: SORTS.CLASS });
+    expect(createListPrefsStore(localStorage).load(classes)).toEqual({ filter: 'csp', sort: SORTS.CLASS });
+    createListPrefsStore(localStorage).save({ filter: NO_CLASS, sort: SORTS.NO_URL_FIRST });
+    expect(createListPrefsStore(localStorage).load(classes)).toEqual({ filter: NO_CLASS, sort: SORTS.NO_URL_FIRST });
+  });
+
+  it('falls back to All classes when the remembered Class was deleted', () => {
+    createListPrefsStore(localStorage).save({ filter: 'deleted-class', sort: SORTS.CLASS });
+    expect(createListPrefsStore(localStorage).load(classes)).toEqual({ filter: ALL_CLASSES, sort: SORTS.CLASS });
+  });
+
+  it('falls back to Name for an unrecognised sort, and to defaults for a corrupt entry', () => {
+    createListPrefsStore(localStorage).save({ filter: 'csa', sort: 'by-colour' });
+    expect(createListPrefsStore(localStorage).load(classes)).toEqual({ filter: 'csa', sort: SORTS.NAME });
+    localStorage.setItem(LIST_PREFS_KEY, '"just a string"');
+    expect(createListPrefsStore(localStorage).load(classes)).toEqual({ filter: ALL_CLASSES, sort: SORTS.NAME });
+  });
+
+  it('works without remembering when storage is blocked', () => {
+    const blocked = {
+      getItem() { throw new Error('SecurityError'); },
+      setItem() { throw new Error('SecurityError'); },
+    };
+    const store = createListPrefsStore(blocked);
+    expect(() => store.save({ filter: 'csa', sort: SORTS.CLASS })).not.toThrow();
+    expect(store.load(classes)).toEqual({ filter: ALL_CLASSES, sort: SORTS.NAME });
   });
 });

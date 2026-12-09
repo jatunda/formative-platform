@@ -27,6 +27,13 @@ function rowTitles() {
   return [...document.querySelectorAll('#practiceSetList tr')].map((tr) => tr.cells[0].textContent);
 }
 
+/** @param {string} id @param {string} label */
+function choose(id, label) {
+  const select = /** @type {HTMLSelectElement} */ (document.getElementById(id));
+  select.value = [...select.options].find((o) => o.textContent === label).value;
+  select.dispatchEvent(new Event('change'));
+}
+
 /** @param {string} value */
 function chooseClass(value) {
   const select = /** @type {HTMLSelectElement} */ (document.getElementById('classFilter'));
@@ -34,11 +41,17 @@ function chooseClass(value) {
   select.dispatchEvent(new Event('change'));
 }
 
+function renderPage() {
+  document.body.innerHTML = `
+      <select id="classFilter"><option value="">All classes</option></select>
+      <select id="sortSelect"></select>
+      <div id="practiceSetList"></div><button id="newPracticeSetBtn"></button>`;
+}
+
 describe('practice-set-manager', () => {
   beforeEach(() => {
-    document.body.innerHTML = `
-      <select id="classFilter"><option value="">All classes</option></select>
-      <div id="practiceSetList"></div><button id="newPracticeSetBtn"></button>`;
+    renderPage();
+    localStorage.clear();
     mockGetClasses.mockReset().mockResolvedValue({ c2: { name: 'AP CSP' }, c1: { name: 'AP CSA' } });
     mockGetAllQuestions.mockReset().mockResolvedValue({ qa: { classId: 'c1' }, qp: { classId: 'c2' } });
     mockCreateNewPracticeSet.mockClear();
@@ -138,6 +151,77 @@ describe('practice-set-manager', () => {
       await vi.waitFor(() =>
         expect(document.getElementById('practiceSetList').textContent).toContain('No practice sets match this filter'));
       expect(document.querySelector('#practiceSetList table')).toBeNull();
+    });
+
+    it('offers Name, Class and No URL first sorts, with Name chosen', async () => {
+      await main();
+      const select = document.getElementById('sortSelect');
+      expect([...select.options].map((o) => o.textContent)).toEqual(['Name', 'Class', 'No URL first']);
+      expect(select.selectedOptions[0].textContent).toBe('Name');
+    });
+
+    describe('with sets in several Classes', () => {
+      beforeEach(() => {
+        mockGetAllPracticeSets.mockResolvedValue({
+          abc: { title: 'Mixed', questionIds: ['qp', 'qa'] },
+          def: { title: 'Alpha', questionIds: ['qp'] },
+          ghi: { title: 'Bare', questionIds: [] },
+        });
+        mockGetAllPracticeSetSlugs.mockResolvedValue({ alpha: 'def' });
+      });
+
+      it('the Class sort lists a mixed set once under each of its Classes, sets with no Class last', async () => {
+        await main();
+        choose('sortSelect', 'Class');
+        await vi.waitFor(() => expect(rowTitles()).toEqual(['Mixed', 'Alpha', 'Mixed', 'Bare']));
+      });
+
+      it('No URL first lists sets with no URL before the rest', async () => {
+        await main();
+        choose('sortSelect', 'No URL first');
+        await vi.waitFor(() => expect(rowTitles()).toEqual(['Bare', 'Mixed', 'Alpha']));
+      });
+
+      it('reopens with the filter and sort last chosen in this browser', async () => {
+        await main();
+        choose('classFilter', 'AP CSP');
+        choose('sortSelect', 'No URL first');
+
+        renderPage();
+        await main();
+
+        expect(document.getElementById('classFilter').selectedOptions[0].textContent).toBe('AP CSP');
+        expect(document.getElementById('sortSelect').selectedOptions[0].textContent).toBe('No URL first');
+        expect(rowTitles()).toEqual(['Mixed', 'Alpha']);
+      });
+
+      it('reopens at All classes when the remembered Class was deleted', async () => {
+        await main();
+        choose('classFilter', 'AP CSP');
+        choose('sortSelect', 'Class');
+        mockGetClasses.mockResolvedValue({ c1: { name: 'AP CSA' } });
+
+        renderPage();
+        await main();
+
+        expect(document.getElementById('classFilter').value).toBe('');
+        expect(document.getElementById('sortSelect').selectedOptions[0].textContent).toBe('Class');
+      });
+
+      it('still loads, filters and sorts when the browser blocks storage', async () => {
+        const blocked = vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+          throw new DOMException('blocked', 'SecurityError');
+        });
+        try {
+          await main();
+          expect(rowTitles()).toEqual(['Alpha', 'Bare', 'Mixed']);
+          choose('classFilter', 'AP CSP');
+          choose('sortSelect', 'No URL first');
+          await vi.waitFor(() => expect(rowTitles()).toEqual(['Mixed', 'Alpha']));
+        } finally {
+          blocked.mockRestore();
+        }
+      });
     });
 
     it('creates a new practice set and navigates to its editor when New Practice Set is clicked', async () => {
