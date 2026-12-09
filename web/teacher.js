@@ -17,6 +17,7 @@ import {
 } from './date-utils.js';
 import { showNotification } from './notification-utils.js';
 import {
+  appendOption,
   createDateOffsetControl
 } from "./ui-components.js";
 import {
@@ -106,12 +107,7 @@ export async function loadClasses(classSelectEl) {
 
   Object.entries(classes)
     .sort(([, a], [, b]) => a.displayOrder - b.displayOrder)
-    .forEach(([id, data]) => {
-      const option = document.createElement("option");
-      option.value = id;
-      option.textContent = data.name;
-      classSelectEl.appendChild(option);
-    });
+    .forEach(([id, data]) => appendOption(classSelectEl, id, data.name));
 
   // Set the class from URL parameter if it exists
   if (urlClassId && classSelectEl.querySelector(`option[value="${urlClassId}"]`)) {

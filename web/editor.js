@@ -28,6 +28,7 @@ import { showQuestionLinkPicker } from "./question-link-picker.js";
 import { NO_CONTENT_SELECTED, UNTITLED_LESSON, UNTITLED_LESSON_LOWERCASE, CONTENT_NOT_FOUND } from './constants.js';
 import { showNotification } from './notification-utils.js';
 import { showConfirm } from './confirm-dialog.js';
+import { appendOption } from './ui-components.js';
 
 // Database is imported from centralized firebase-config.js
 
@@ -351,10 +352,7 @@ export async function loadExistingContentList(existingContentSelectEl, selectLes
 
   for (let id of sortedKeys) {
     const title = titles[id] || UNTITLED_LESSON_LOWERCASE;
-    const option = document.createElement("option");
-    option.value = id;
-    option.textContent = title;
-    existingContentSelectEl.appendChild(option);
+    appendOption(existingContentSelectEl, id, title);
   }
 
   if (selectLessonId) {
