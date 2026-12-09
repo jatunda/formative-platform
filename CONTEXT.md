@@ -75,7 +75,7 @@ A `[[q:slug]]` reference inside a Lesson or Page's DSL content pointing at a Que
 _Avoid_: embedded question, inline question — Questions are always separate entities; nothing about them is inline.
 
 **Practice Set**:
-An ordered list of Questions, reachable directly by URL like a Page, that a student works through in order via a Question Link-free, student-facing delivery flow. A Practice Set holds no question content of its own — only an ordered list of references — so the same Question can appear in many Practice Sets. Assembled by picking existing Questions, not authored as DSL content.
+An ordered list of Questions, reachable directly by URL like a Page, that a student works through in order via a Question Link-free, student-facing delivery flow. A Practice Set holds no question content of its own — only an ordered list of references — so the same Question can appear in many Practice Sets. Assembled by picking existing Questions, not authored as DSL content. A Practice Set has no Class of its own: it belongs to every Class its Questions are tagged with, so one Practice Set can belong to several Classes, and an empty one belongs to none. Re-tagging a Question's Class changes which Classes its Practice Sets belong to.
 _Avoid_: Quiz, Assessment, Practice Quiz — "Practice Set" is the canonical term for this delivered, ordered collection.
 
 **Attempt**:
