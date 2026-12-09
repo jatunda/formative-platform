@@ -9,7 +9,7 @@ import { ESLint } from 'eslint';
 import { fileURLToPath } from 'url';
 import { mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
-import { join, relative } from 'path';
+import { join, posix, relative, sep } from 'path';
 import { fixedWaitsConfig, FIXED_WAITS_RULE } from '../../scripts/fixed-waits-rule.js';
 import { SHOULD_FLAG, SHOULD_PASS } from '../helpers/fixed-wait-cases.js';
 
@@ -55,7 +55,7 @@ async function fixedWaitsIn(root) {
   const results = await eslint.lintFiles(sourceFiles(root));
   return results.flatMap((result) => result.messages
     .filter((m) => m.fatal || m.ruleId === FIXED_WAITS_RULE)
-    .map((m) => `${relative(root, result.filePath)}:${m.line} ${m.message}`));
+    .map((m) => `${relative(root, result.filePath).split(sep).join('/')}:${m.line} ${m.message}`));
 }
 
 /** What `npm run lint` (web/'s own config) reports as fixed waits in `code`, as if it were a check script. */
@@ -113,7 +113,7 @@ describe('the repo-wide scan for fixed waits', () => {
         SHOULD_FLAG.forEach(({ code }, i) => writeFileSync(join(root, place, `probe-${i}.mjs`), `${code}\n`));
       }
       const found = await fixedWaitsIn(root);
-      const flagged = (place) => SHOULD_FLAG.map((_, i) => found.filter((f) => f.startsWith(`${join(place, `probe-${i}.mjs`)}:`) && f.includes(' Wait for completion')).length);
+      const flagged = (place) => SHOULD_FLAG.map((_, i) => found.filter((f) => f.startsWith(`${posix.join(place, `probe-${i}.mjs`)}:`) && f.includes(' Wait for completion')).length);
       for (const place of places) expect(flagged(place)).toEqual(SHOULD_FLAG.map(() => 1));
       expect(found).toHaveLength(places.length * SHOULD_FLAG.length);
     } finally {
