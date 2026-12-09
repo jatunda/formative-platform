@@ -13,24 +13,12 @@ import {
 } from './practice-set-database-utils.js';
 import { getClasses } from './database-utils.js';
 import { getAllQuestions } from './question-database-utils.js';
-import { appendClassOptions } from './ui-components.js';
+import { appendClassOptions, appendOption } from './ui-components.js';
+import { browserLocalStorage } from './storage.js';
 import { listPracticeSets, createListPrefsStore, NO_CLASS, SORTS } from './practice-set-list.js';
 
 /** The Sort dropdown's choices, in the order it offers them. */
 const SORT_LABELS = [[SORTS.NAME, 'Name'], [SORTS.CLASS, 'Class'], [SORTS.NO_URL_FIRST, 'No URL first']];
-
-/**
- * This browser's localStorage, or, where the browser blocks it (reading
- * `localStorage` itself throws), a stand-in that keeps nothing.
- * @returns {import('./storage.js').StorageLike}
- */
-function browserStorage() {
-  try {
-    return window.localStorage;
-  } catch {
-    return { getItem: () => null, setItem: () => {} };
-  }
-}
 
 /**
  * Draw the list for the current filter and sort from data already read.
@@ -120,19 +108,11 @@ export async function main() {
   const data = { practiceSets, slugs: slugs || {}, questions, classes };
 
   appendClassOptions(classFilter, classes);
-  const noClassOption = document.createElement('option');
-  noClassOption.value = NO_CLASS;
-  noClassOption.textContent = 'No class';
-  classFilter.appendChild(noClassOption);
+  appendOption(classFilter, NO_CLASS, 'No class');
 
-  SORT_LABELS.forEach(([value, label]) => {
-    const option = document.createElement('option');
-    option.value = value;
-    option.textContent = label;
-    sortSelect.appendChild(option);
-  });
+  SORT_LABELS.forEach(([value, label]) => appendOption(sortSelect, value, label));
 
-  const prefs = createListPrefsStore(browserStorage());
+  const prefs = createListPrefsStore(browserLocalStorage());
   const remembered = prefs.load(classes);
   classFilter.value = remembered.filter;
   sortSelect.value = remembered.sort;

@@ -7,7 +7,7 @@ import { getAllQuestions } from './question-database-utils.js';
 import { getClasses } from './database-utils.js';
 import { deriveQuestionLabel } from './question-label.js';
 import { attachSearchListKeys } from './search-list-keys.js';
-import { appendClassOptions } from './ui-components.js';
+import { appendClassOptions, appendOption } from './ui-components.js';
 
 /**
  * Show a popup listing every Question, filterable by Class and topic.
@@ -43,10 +43,7 @@ export function showQuestionPicker({ onSelect }) {
       closeBtn.onclick = () => document.body.removeChild(popup);
 
       const classSelect = document.createElement('select');
-      const allClassesOption = document.createElement('option');
-      allClassesOption.value = '';
-      allClassesOption.textContent = 'All classes';
-      classSelect.appendChild(allClassesOption);
+      appendOption(classSelect, '', 'All classes');
       appendClassOptions(classSelect, classes);
 
       const searchInput = document.createElement('input');

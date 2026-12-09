@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   appendClassOptions,
+  appendOption,
   createStyledButton,
   createIconButton,
   createCloseButton,
@@ -464,6 +465,15 @@ describe('ui-components', () => {
 
       expect(onClick).toHaveBeenCalledWith(2, 3);
       expect(result).toBe(5);
+    });
+  });
+
+  describe('appendOption', () => {
+    it('appends an option with the given value and label, and returns it', () => {
+      const select = document.createElement('select');
+      const option = appendOption(select, 'v', 'Label');
+      expect(select.lastElementChild).toBe(option);
+      expect([option.value, option.textContent]).toEqual(['v', 'Label']);
     });
   });
 

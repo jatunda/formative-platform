@@ -6,6 +6,7 @@ window.teacherAuth = new TeacherAuth();
 import { db } from './firebase-config.js';
 import { initializeDatabase } from './database-handle.js';
 import { renderTeacherNav } from './teacher-nav.js';
+import { slugsByEntity } from './slug-index.js';
 import {
   createNewPage,
   getAllPages,
@@ -13,25 +14,11 @@ import {
 } from './page-database-utils.js';
 import { UNTITLED_PAGE_LOWERCASE } from './constants.js';
 
-/**
- * Invert the slug -> pageId index into pageId -> [slugs], for display next
- * to each page in the list.
- */
-function buildSlugsByPage(allSlugs) {
-  const byPage = {};
-  for (const [slug, pageId] of Object.entries(allSlugs)) {
-    if (!byPage[pageId]) byPage[pageId] = [];
-    byPage[pageId].push(slug);
-  }
-  Object.values(byPage).forEach(slugs => slugs.sort());
-  return byPage;
-}
-
 async function renderPageList(listEl) {
   listEl.innerHTML = '<p>Loading pages...</p>';
 
   const [allPages, allSlugs] = await Promise.all([getAllPages(), getAllSlugs()]);
-  const slugsByPage = buildSlugsByPage(allSlugs);
+  const slugsByPage = slugsByEntity(allSlugs);
   const pageIds = allPages ? Object.keys(allPages).sort() : [];
 
   if (pageIds.length === 0) {

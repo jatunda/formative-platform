@@ -4,6 +4,7 @@
 // and draws the rows.
 
 import { createStorageAdapter } from './storage.js';
+import { slugsByEntity } from './slug-index.js';
 import { UNTITLED_PRACTICE_SET_LOWERCASE } from './constants.js';
 
 /** The Class filter value that keeps every set (the dropdown's default). */
@@ -39,7 +40,7 @@ export const SORTS = Object.freeze({ NAME: 'name', CLASS: 'class', NO_URL_FIRST:
  * @returns {PracticeSetRow[]}
  */
 export function listPracticeSets({ practiceSets, questions, classes, slugs, filter, sort = SORTS.NAME }) {
-  const slugsById = slugsByPracticeSet(slugs);
+  const slugsById = slugsByEntity(slugs);
   const rows = Object.entries(practiceSets || {})
     .map(([id, data]) => toRow(id, data, questions, classes, slugsById[id] || []))
     .filter((row) => passesClassFilter(row, filter));
@@ -82,17 +83,6 @@ function toRow(id, data, questions, classes, slugs) {
   };
 }
 
-/** @param {Record<string, string> | null | undefined} slugs */
-function slugsByPracticeSet(slugs) {
-  /** @type {Record<string, string[]>} */
-  const byId = {};
-  for (const [slug, practiceSetId] of Object.entries(slugs || {})) {
-    (byId[practiceSetId] ||= []).push(slug);
-  }
-  Object.values(byId).forEach((list) => list.sort());
-  return byId;
-}
-
 /**
  * One row per (set, Class) pair, Classes A-Z, sets with no Class last. With a
  * single Class chosen, only that Class's group.
@@ -132,7 +122,8 @@ export const LIST_PREFS_KEY = 'practice-set-list-v1';
 /**
  * The filter and sort this browser last used on the list. Never throws:
  * storage that is blocked or full just means nothing is remembered.
- * @param {import('./storage.js').StorageLike} storage
+ * @param {import('./storage.js').StorageLike | null} storage - null where
+ *   the browser gives no storage at all
  */
 export function createListPrefsStore(storage) {
   const adapter = createStorageAdapter(LIST_PREFS_KEY, storage, { quiet: true });

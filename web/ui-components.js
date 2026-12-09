@@ -175,6 +175,21 @@ export function createElement(tag, className = "", textContent = "") {
 }
 
 /**
+ * Append an <option> to a dropdown.
+ * @param {HTMLSelectElement} select
+ * @param {string} value
+ * @param {string} label
+ * @returns {HTMLOptionElement} the new option
+ */
+export function appendOption(select, value, label) {
+  const option = document.createElement('option');
+  option.value = value;
+  option.textContent = label;
+  select.appendChild(option);
+  return option;
+}
+
+/**
  * Append one <option> per Class to a Class dropdown, A–Z by name, value the
  * Class id. Every Class filter (Questions page, Question picker, Practice
  * Sets page) lists Classes in this order.
@@ -184,12 +199,7 @@ export function createElement(tag, className = "", textContent = "") {
 export function appendClassOptions(select, classes) {
   Object.entries(classes || {})
     .sort(([, a], [, b]) => (a.name || '').localeCompare(b.name || ''))
-    .forEach(([classId, classData]) => {
-      const option = document.createElement('option');
-      option.value = classId;
-      option.textContent = classData.name || '';
-      select.appendChild(option);
-    });
+    .forEach(([classId, classData]) => appendOption(select, classId, classData.name || ''));
 }
 
 /**

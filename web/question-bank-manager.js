@@ -14,25 +14,13 @@ import {
 } from './question-database-utils.js';
 import { deriveQuestionLabel } from './question-label.js';
 import { appendClassOptions } from './ui-components.js';
-
-/**
- * Invert the slug -> questionId index into questionId -> [slugs]
- */
-function buildSlugsByQuestion(allSlugs) {
-  const byQuestion = {};
-  for (const [slug, questionId] of Object.entries(allSlugs)) {
-    if (!byQuestion[questionId]) byQuestion[questionId] = [];
-    byQuestion[questionId].push(slug);
-  }
-  Object.values(byQuestion).forEach((slugs) => slugs.sort());
-  return byQuestion;
-}
+import { slugsByEntity } from './slug-index.js';
 
 async function renderQuestionList(listEl, classes, { classId, topic }) {
   listEl.innerHTML = '<p>Loading questions...</p>';
 
   const [allQuestions, allSlugs] = await Promise.all([getAllQuestions(), getAllQuestionSlugs()]);
-  const slugsByQuestion = buildSlugsByQuestion(allSlugs);
+  const slugsByQuestion = slugsByEntity(allSlugs);
   const topicLower = topic.trim().toLowerCase();
 
   const questionIds = (allQuestions ? Object.keys(allQuestions) : []).filter((id) => {
