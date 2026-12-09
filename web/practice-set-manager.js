@@ -11,7 +11,6 @@ import {
   getAllPracticeSets,
   getAllPracticeSetSlugs
 } from './practice-set-database-utils.js';
-import { UNTITLED_PRACTICE_SET_LOWERCASE } from './constants.js';
 import { getClasses } from './database-utils.js';
 import { getAllQuestions } from './question-database-utils.js';
 import { appendClassOptions } from './ui-components.js';
@@ -63,7 +62,7 @@ function renderPracticeSetList(listEl, { practiceSets, slugs, questions, classes
     const titleCell = document.createElement('td');
     const titleLink = document.createElement('a');
     titleLink.href = `practice-set-editor.html?practiceSet=${practiceSetId}`;
-    titleLink.textContent = title || UNTITLED_PRACTICE_SET_LOWERCASE;
+    titleLink.textContent = title;
     titleCell.appendChild(titleLink);
 
     const classCell = document.createElement('td');

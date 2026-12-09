@@ -4,6 +4,7 @@
 // and draws the rows.
 
 import { createStorageAdapter } from './storage.js';
+import { UNTITLED_PRACTICE_SET_LOWERCASE } from './constants.js';
 
 /** The Class filter value that keeps every set (the dropdown's default). */
 export const ALL_CLASSES = '';
@@ -19,9 +20,11 @@ export const SORTS = Object.freeze({ NAME: 'name', CLASS: 'class', NO_URL_FIRST:
  * @typedef {{ classId?: string | null }} QuestionData
  * @typedef {{ name?: string }} ClassData
  * @typedef {{ id: string, title: string, questionCount: number, slugs: string[],
- *   classIds: string[], classNames: string[], group: string | null }} PracticeSetRow
- *   `group` is set only by the Class sort: the name of the Class this row is
- *   listed under, or null in the trailing no-Class group.
+ *   classIds: string[], classNames: string[], group: string | null,
+ *   groupClassId: string | null }} PracticeSetRow
+ *   `title` is what the list shows (untitled sets included). `group` and
+ *   `groupClassId` are set only by the Class sort: the name and id of the
+ *   Class this row is listed under, or null in the trailing no-Class group.
  */
 
 /**
@@ -69,12 +72,13 @@ function toRow(id, data, questions, classes, slugs) {
     .sort((a, b) => a.name.localeCompare(b.name));
   return {
     id,
-    title: data.title || '',
+    title: data.title || UNTITLED_PRACTICE_SET_LOWERCASE,
     questionCount: questionIds.length,
     slugs,
     classIds: sorted.map((c) => c.classId),
     classNames: sorted.map((c) => c.name),
     group: null,
+    groupClassId: null,
   };
 }
 
@@ -100,12 +104,13 @@ function groupByClass(rows, filter) {
   for (const row of rows) {
     if (row.classIds.length === 0) grouped.push({ ...row, group: null });
     row.classIds.forEach((classId, i) => {
-      if (filter === ALL_CLASSES || filter === classId) grouped.push({ ...row, group: row.classNames[i] });
+      if (filter === ALL_CLASSES || filter === classId) grouped.push({ ...row, group: row.classNames[i], groupClassId: classId });
     });
   }
   return grouped.sort((a, b) =>
     Number(a.group === null) - Number(b.group === null)
     || (a.group ?? '').localeCompare(b.group ?? '')
+    || (a.groupClassId ?? '').localeCompare(b.groupClassId ?? '')
     || byTitle(a, b));
 }
 

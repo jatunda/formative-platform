@@ -98,6 +98,14 @@ describe('listPracticeSets', () => {
     expect(rows.map((row) => row.classNames)).toEqual([['', 'AP CSA']]);
   });
 
+  it('sorts a set with no title by the "(untitled)" it shows as', () => {
+    const rows = listPracticeSets({
+      practiceSets: { a: { title: 'apple' }, b: {}, c: { title: '!important' } },
+      questions, classes, filter: ALL_CLASSES,
+    });
+    expect(rows.map((row) => row.title)).toEqual(['!important', '(untitled)', 'apple']);
+  });
+
   describe('sorting', () => {
     const sortSets = {
       s1: { title: 'zeta mixed', questionIds: ['qp', 'qa'] },
@@ -128,6 +136,16 @@ describe('listPracticeSets', () => {
         '|aardvark empty|',
         '|beta untagged|',
       ]);
+    });
+
+    it('Class keeps two Classes with the same name in separate groups', () => {
+      const twins = { x: { name: 'CSA' }, y: { name: 'CSA' } };
+      const twinQuestions = { qx: { classId: 'x' }, qy: { classId: 'y' } };
+      const rows = listPracticeSets({
+        practiceSets: { s1: { title: 'Arrays', questionIds: ['qy'] }, s2: { title: 'Loops', questionIds: ['qx'] }, s3: { title: 'Zeta', questionIds: ['qy'] } },
+        questions: twinQuestions, classes: twins, filter: ALL_CLASSES, sort: SORTS.CLASS,
+      });
+      expect(rows.map((row) => row.title)).toEqual(['Loops', 'Arrays', 'Zeta']);
     });
 
     it('Class with one Class chosen shows just that Class group', () => {
