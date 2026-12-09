@@ -7,7 +7,9 @@
 
 /**
  * @param {string} key - the key to persist under
- * @param {StorageLike} [storage] - defaults to localStorage
+ * @param {StorageLike | null} [storage] - defaults to localStorage; null
+ *   (no storage at all, see browserLocalStorage) keeps nothing: loads as
+ *   nothing saved and never saves
  * @param {{ quiet?: boolean }} [options] - `quiet`: never throw. A storage
  *   that can't be read loads as nothing saved, and a value that can't be
  *   written just isn't kept (the caller carries on with it in memory).
@@ -28,6 +30,7 @@ export function createStorageAdapter(key, storage = localStorage, { quiet = fals
   }
   return {
     load() {
+      if (!storage) return null;
       const raw = attempt(() => storage.getItem(key), null);
       if (raw === null) return null;
       try {
@@ -37,10 +40,24 @@ export function createStorageAdapter(key, storage = localStorage, { quiet = fals
       }
     },
     save(value) {
+      if (!storage) return false;
       return attempt(() => {
         storage.setItem(key, JSON.stringify(value));
         return true;
       }, false);
     },
   };
+}
+
+/**
+ * This browser's localStorage, or null where there is none or merely reading
+ * `localStorage` throws (some locked-down browsers).
+ * @returns {Storage | null}
+ */
+export function browserLocalStorage() {
+  try {
+    return globalThis.localStorage || null;
+  } catch {
+    return null;
+  }
 }

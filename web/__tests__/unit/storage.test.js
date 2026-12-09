@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { createStorageAdapter } from '../../storage.js';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { createStorageAdapter, browserLocalStorage } from '../../storage.js';
 
 describe('createStorageAdapter', () => {
   beforeEach(() => {
@@ -46,5 +46,30 @@ describe('createStorageAdapter', () => {
   it('save says whether the value was kept', () => {
     expect(createStorageAdapter('k', sessionStorage, { quiet: true }).save({ a: 1 })).toBe(true);
     expect(createStorageAdapter('k', sessionStorage).save({ a: 1 })).toBe(true);
+  });
+});
+
+describe('a storage adapter with no storage at all', () => {
+  it('loads as nothing saved and keeps nothing', () => {
+    const adapter = createStorageAdapter('k', null, { quiet: true });
+    expect(adapter.save({ a: 1 })).toBe(false);
+    expect(adapter.load()).toBeNull();
+  });
+});
+
+describe('browserLocalStorage', () => {
+  it("is this browser's localStorage", () => {
+    expect(browserLocalStorage()).toBe(localStorage);
+  });
+
+  it('is null where reading localStorage throws', () => {
+    const blocked = vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+      throw new DOMException('blocked', 'SecurityError');
+    });
+    try {
+      expect(browserLocalStorage()).toBeNull();
+    } finally {
+      blocked.mockRestore();
+    }
   });
 });

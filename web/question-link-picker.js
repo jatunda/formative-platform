@@ -6,6 +6,7 @@
 import { getAllQuestions, getAllQuestionSlugs } from './question-database-utils.js';
 import { deriveQuestionLabel } from './question-label.js';
 import { attachSearchListKeys } from './search-list-keys.js';
+import { slugsByEntity } from './slug-index.js';
 
 /**
  * Show a popup listing every linkable Question. Selecting one calls
@@ -19,16 +20,12 @@ export function showQuestionLinkPicker({ onSelect }) {
     try {
       const [allQuestions, allSlugs] = await Promise.all([getAllQuestions(), getAllQuestionSlugs()]);
 
-      const slugsByQuestion = {};
-      for (const [slug, questionId] of Object.entries(allSlugs || {})) {
-        if (!slugsByQuestion[questionId]) slugsByQuestion[questionId] = [];
-        slugsByQuestion[questionId].push(slug);
-      }
+      const slugsByQuestion = slugsByEntity(allSlugs);
 
       const linkableQuestions = Object.entries(allQuestions || {})
         .map(([questionId, data]) => ({
           label: deriveQuestionLabel(data),
-          slug: (slugsByQuestion[questionId] || []).sort()[0]
+          slug: (slugsByQuestion[questionId] || [])[0]
         }))
         .filter((question) => question.slug)
         .sort((a, b) => a.label.localeCompare(b.label));

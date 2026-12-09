@@ -56,7 +56,8 @@ const mockCreateDateOffsetControl = vi.fn((config) => {
   el.updateOffset = vi.fn(async () => {});
   return el;
 });
-vi.mock('../../ui-components.js', () => ({
+vi.mock('../../ui-components.js', async (importOriginal) => ({
+  ...(await importOriginal()),
   createDateOffsetControl: (config) => mockCreateDateOffsetControl(config),
 }));
 

@@ -5,6 +5,7 @@
 import { getAllPages, getAllSlugs } from './page-database-utils.js';
 import { UNTITLED_PAGE_LOWERCASE } from './constants.js';
 import { attachSearchListKeys } from './search-list-keys.js';
+import { slugsByEntity } from './slug-index.js';
 
 /**
  * Show a popup listing every linkable Page - one with at least one Slug
@@ -20,17 +21,13 @@ export function showPageLinkPicker({ onSelect }) {
     try {
       const [allPages, allSlugs] = await Promise.all([getAllPages(), getAllSlugs()]);
 
-      const slugsByPage = {};
-      for (const [slug, pageId] of Object.entries(allSlugs || {})) {
-        if (!slugsByPage[pageId]) slugsByPage[pageId] = [];
-        slugsByPage[pageId].push(slug);
-      }
+      const slugsByPage = slugsByEntity(allSlugs);
 
       const linkablePages = Object.entries(allPages || {})
         .map(([pageId, data]) => ({
           pageId,
           title: data.title || UNTITLED_PAGE_LOWERCASE,
-          slug: (slugsByPage[pageId] || []).sort()[0]
+          slug: (slugsByPage[pageId] || [])[0]
         }))
         .filter((page) => page.slug)
         .sort((a, b) => a.title.localeCompare(b.title));

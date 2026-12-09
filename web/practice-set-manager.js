@@ -11,27 +11,32 @@ import {
   getAllPracticeSets,
   getAllPracticeSetSlugs
 } from './practice-set-database-utils.js';
-import { UNTITLED_PRACTICE_SET_LOWERCASE } from './constants.js';
+import { getClasses } from './database-utils.js';
+import { getAllQuestions } from './question-database-utils.js';
+import { appendClassOptions, appendOption } from './ui-components.js';
+import { browserLocalStorage } from './storage.js';
+import { listPracticeSets, createListPrefsStore, NO_CLASS, SORTS } from './practice-set-list.js';
 
-function buildSlugsByPracticeSet(allSlugs) {
-  const byPracticeSet = {};
-  for (const [slug, practiceSetId] of Object.entries(allSlugs)) {
-    if (!byPracticeSet[practiceSetId]) byPracticeSet[practiceSetId] = [];
-    byPracticeSet[practiceSetId].push(slug);
-  }
-  Object.values(byPracticeSet).forEach(slugs => slugs.sort());
-  return byPracticeSet;
-}
+/** The Sort dropdown's choices, in the order it offers them. */
+const SORT_LABELS = [[SORTS.NAME, 'Name'], [SORTS.CLASS, 'Class'], [SORTS.NO_URL_FIRST, 'No URL first']];
 
-async function renderPracticeSetList(listEl) {
-  listEl.innerHTML = '<p>Loading practice sets...</p>';
-
-  const [allPracticeSets, allSlugs] = await Promise.all([getAllPracticeSets(), getAllPracticeSetSlugs()]);
-  const slugsByPracticeSet = buildSlugsByPracticeSet(allSlugs);
-  const practiceSetIds = allPracticeSets ? Object.keys(allPracticeSets).sort() : [];
-
-  if (practiceSetIds.length === 0) {
+/**
+ * Draw the list for the current filter and sort from data already read.
+ * @param {HTMLElement} listEl
+ * @param {{ practiceSets: object | null, slugs: Record<string, string>,
+ *   questions: object | null, classes: object | null }} data
+ * @param {{ filter: string, sort: string }} view - filter: a Class id,
+ *   ALL_CLASSES or NO_CLASS; sort: one of SORTS
+ */
+function renderPracticeSetList(listEl, { practiceSets, slugs, questions, classes }, { filter, sort }) {
+  if (!practiceSets || Object.keys(practiceSets).length === 0) {
     listEl.innerHTML = '<p>No practice sets yet. Click "New Practice Set" to create one.</p>';
+    return;
+  }
+
+  const rows = listPracticeSets({ practiceSets, questions, classes, slugs, filter, sort });
+  if (rows.length === 0) {
+    listEl.innerHTML = '<p>No practice sets match this filter.</p>';
     return;
   }
 
@@ -39,13 +44,7 @@ async function renderPracticeSetList(listEl) {
   const table = document.createElement('table');
   table.className = 'page-manager-table';
 
-  practiceSetIds.forEach(practiceSetId => {
-    const title = allPracticeSets[practiceSetId]?.title || UNTITLED_PRACTICE_SET_LOWERCASE;
-    const questionCount = Array.isArray(allPracticeSets[practiceSetId]?.questionIds)
-      ? allPracticeSets[practiceSetId].questionIds.length
-      : 0;
-    const slugs = slugsByPracticeSet[practiceSetId] || [];
-
+  rows.forEach(({ id: practiceSetId, title, questionCount, classNames, slugs }) => {
     const row = document.createElement('tr');
 
     const titleCell = document.createElement('td');
@@ -53,6 +52,9 @@ async function renderPracticeSetList(listEl) {
     titleLink.href = `practice-set-editor.html?practiceSet=${practiceSetId}`;
     titleLink.textContent = title;
     titleCell.appendChild(titleLink);
+
+    const classCell = document.createElement('td');
+    classCell.textContent = classNames.join(', ');
 
     const countCell = document.createElement('td');
     countCell.textContent = `${questionCount} question${questionCount === 1 ? '' : 's'}`;
@@ -76,6 +78,7 @@ async function renderPracticeSetList(listEl) {
     }
 
     row.appendChild(titleCell);
+    row.appendChild(classCell);
     row.appendChild(countCell);
     row.appendChild(slugsCell);
     table.appendChild(row);
@@ -90,13 +93,38 @@ export async function main() {
 
   const listEl = document.getElementById('practiceSetList');
   const newPracticeSetBtn = document.getElementById('newPracticeSetBtn');
+  const classFilter = /** @type {HTMLSelectElement} */ (document.getElementById('classFilter'));
+  const sortSelect = /** @type {HTMLSelectElement} */ (document.getElementById('sortSelect'));
 
   newPracticeSetBtn.onclick = async () => {
     const practiceSetId = await createNewPracticeSet();
     window.location.href = `practice-set-editor.html?practiceSet=${practiceSetId}`;
   };
 
-  await renderPracticeSetList(listEl);
+  listEl.innerHTML = '<p>Loading practice sets...</p>';
+  const [practiceSets, slugs, questions, classes] = await Promise.all([
+    getAllPracticeSets(), getAllPracticeSetSlugs(), getAllQuestions(), getClasses(),
+  ]);
+  const data = { practiceSets, slugs: slugs || {}, questions, classes };
+
+  appendClassOptions(classFilter, classes);
+  appendOption(classFilter, NO_CLASS, 'No class');
+
+  SORT_LABELS.forEach(([value, label]) => appendOption(sortSelect, value, label));
+
+  const prefs = createListPrefsStore(browserLocalStorage());
+  const remembered = prefs.load(classes);
+  classFilter.value = remembered.filter;
+  sortSelect.value = remembered.sort;
+
+  const refresh = () => {
+    const view = { filter: classFilter.value, sort: sortSelect.value };
+    prefs.save(view);
+    renderPracticeSetList(listEl, data, view);
+  };
+  classFilter.onchange = refresh;
+  sortSelect.onchange = refresh;
+  renderPracticeSetList(listEl, data, remembered);
 }
 
 if (document.getElementById('practiceSetList')) {

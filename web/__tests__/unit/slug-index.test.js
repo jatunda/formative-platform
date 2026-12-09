@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { createSlugIndex, isValidSlugFormat } from '../../slug-index.js';
+import { createSlugIndex, isValidSlugFormat, slugsByEntity } from '../../slug-index.js';
 import { createMockDatabase } from '../helpers/mock-firebase.js';
 
 const LESSONS = {
@@ -185,5 +185,16 @@ describe('slug-index', () => {
     it('returns null for an unknown Slug', async () => {
       expect(await lessons.resolve('missing')).toBeNull();
     });
+  });
+});
+
+describe('slugsByEntity', () => {
+  it("lists each entity's slugs A-Z", () => {
+    expect(slugsByEntity({ 'unit-3': 'p1', 'syllabus': 'p2', 'review': 'p1' }))
+      .toEqual({ p1: ['review', 'unit-3'], p2: ['syllabus'] });
+  });
+
+  it('is empty for a missing index', () => {
+    expect(slugsByEntity(null)).toEqual({});
   });
 });

@@ -2,8 +2,9 @@
 // This module exports all shared constants used throughout the application.
 // This provides a single source of truth for magic strings and default values.
 
-// Re-export DEFAULT_CLASS_START_DATE from date-utils.js for consistency
-export { DEFAULT_CLASS_START_DATE } from './date-utils.js';
+// Re-export DEFAULT_CLASS_START_DATE from where it is defined (business-days.js
+// has no imports), so this module stays free of the database layer.
+export { DEFAULT_CLASS_START_DATE } from './business-days.js';
 
 // Lesson-related constants
 export const DEFAULT_LESSON_TITLE = "Empty Lesson";

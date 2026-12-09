@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
+  appendClassOptions,
+  appendOption,
   createStyledButton,
   createIconButton,
   createCloseButton,
@@ -465,5 +467,31 @@ describe('ui-components', () => {
       expect(result).toBe(5);
     });
   });
-});
 
+  describe('appendOption', () => {
+    it('appends an option with the given value and label, and returns it', () => {
+      const select = document.createElement('select');
+      const option = appendOption(select, 'v', 'Label');
+      expect(select.lastElementChild).toBe(option);
+      expect([option.value, option.textContent]).toEqual(['v', 'Label']);
+    });
+  });
+
+  describe('appendClassOptions', () => {
+    /** @param {HTMLSelectElement} select */
+    const optionsOf = (select) => [...select.options].map((o) => [o.value, o.textContent]);
+
+    it('appends one option per Class, A-Z by name, valued by Class id', () => {
+      const select = document.createElement('select');
+      select.innerHTML = '<option value="">All classes</option>';
+      appendClassOptions(select, { b: { name: 'Beta' }, nameless: {}, a: { name: 'Alpha' } });
+      expect(optionsOf(select)).toEqual([['', 'All classes'], ['nameless', ''], ['a', 'Alpha'], ['b', 'Beta']]);
+    });
+
+    it('appends nothing when there are no Classes', () => {
+      const select = document.createElement('select');
+      appendClassOptions(select, null);
+      expect(select.options).toHaveLength(0);
+    });
+  });
+});

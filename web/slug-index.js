@@ -4,6 +4,22 @@
 // entityId` map, so Pages, Questions and Practice Sets never collide on the
 // same Slug text (docs/adr/0011) - only this code is shared.
 
+/**
+ * Invert a slug index (`slug -> entityId`) into `entityId -> [slugs]`, each
+ * list A-Z, for showing every URL next to its Page, Question or Practice Set.
+ * @param {Record<string, string> | null | undefined} index
+ * @returns {Record<string, string[]>}
+ */
+export function slugsByEntity(index) {
+  /** @type {Record<string, string[]>} */
+  const byEntity = {};
+  for (const [slug, entityId] of Object.entries(index || {})) {
+    (byEntity[entityId] ||= []).push(slug);
+  }
+  Object.values(byEntity).forEach((slugs) => slugs.sort());
+  return byEntity;
+}
+
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 /**

@@ -5,6 +5,8 @@
 // only talks to the store interface below, so tests inject the in-memory
 // store and production uses the localStorage-backed one.
 
+import { browserLocalStorage } from './storage.js';
+
 /**
  * @typedef {{
  *   selectedIndex: number|null,
@@ -126,7 +128,7 @@ export function savedProgressKey(practiceSetId) {
  */
 export function createLocalStorageSavedProgressStore(practiceSetId, options = {}) {
   const key = savedProgressKey(practiceSetId);
-  const storage = options.storage !== undefined ? options.storage : defaultStorage();
+  const storage = options.storage !== undefined ? options.storage : browserLocalStorage();
   const eventTarget = options.eventTarget !== undefined ? options.eventTarget : window;
 
   /** @type {SavedProgress} */
@@ -227,12 +229,3 @@ export function createInMemorySavedProgressStore({ sharedWith } = {}) {
   };
 }
 
-/** @returns {Storage|null} */
-function defaultStorage() {
-  // Merely reading window.localStorage throws in some locked-down browsers.
-  try {
-    return globalThis.localStorage || null;
-  } catch {
-    return null;
-  }
-}

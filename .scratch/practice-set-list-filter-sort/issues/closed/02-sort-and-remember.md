@@ -1,6 +1,6 @@
 # 02: Sort the Practice Sets list, and remember filter and sort
 
-Status: ready-for-agent
+Status: closed
 Blocked by: 01
 
 **What to build:** A Sort dropdown on the Practice Sets page, next to the Class filter from 01, with three choices:

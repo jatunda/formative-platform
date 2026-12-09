@@ -13,25 +13,14 @@ import {
   getAllQuestionSlugs
 } from './question-database-utils.js';
 import { deriveQuestionLabel } from './question-label.js';
-
-/**
- * Invert the slug -> questionId index into questionId -> [slugs]
- */
-function buildSlugsByQuestion(allSlugs) {
-  const byQuestion = {};
-  for (const [slug, questionId] of Object.entries(allSlugs)) {
-    if (!byQuestion[questionId]) byQuestion[questionId] = [];
-    byQuestion[questionId].push(slug);
-  }
-  Object.values(byQuestion).forEach((slugs) => slugs.sort());
-  return byQuestion;
-}
+import { appendClassOptions } from './ui-components.js';
+import { slugsByEntity } from './slug-index.js';
 
 async function renderQuestionList(listEl, classes, { classId, topic }) {
   listEl.innerHTML = '<p>Loading questions...</p>';
 
   const [allQuestions, allSlugs] = await Promise.all([getAllQuestions(), getAllQuestionSlugs()]);
-  const slugsByQuestion = buildSlugsByQuestion(allSlugs);
+  const slugsByQuestion = slugsByEntity(allSlugs);
   const topicLower = topic.trim().toLowerCase();
 
   const questionIds = (allQuestions ? Object.keys(allQuestions) : []).filter((id) => {
@@ -103,14 +92,7 @@ export async function main() {
   const topicFilter = document.getElementById('topicFilter');
 
   const classes = (await getClasses()) || {};
-  Object.entries(classes)
-    .sort(([, a], [, b]) => (a.name || '').localeCompare(b.name || ''))
-    .forEach(([classId, classData]) => {
-      const option = document.createElement('option');
-      option.value = classId;
-      option.textContent = classData.name;
-      classFilter.appendChild(option);
-    });
+  appendClassOptions(classFilter, classes);
 
   const refresh = () => renderQuestionList(listEl, classes, { classId: classFilter.value, topic: topicFilter.value });
 
