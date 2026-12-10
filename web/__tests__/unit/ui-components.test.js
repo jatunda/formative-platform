@@ -488,6 +488,12 @@ describe('ui-components', () => {
       expect(optionsOf(select)).toEqual([['', 'All classes'], ['nameless', ''], ['a', 'Alpha'], ['b', 'Beta']]);
     });
 
+    it('compares names ignoring capital letters, as the Class sort does, keeping names that differ only in case in database order', () => {
+      const select = document.createElement('select');
+      appendClassOptions(select, { x: { name: 'CSA' }, y: { name: 'csa' }, z: { name: 'apcs' } });
+      expect(optionsOf(select)).toEqual([['z', 'apcs'], ['x', 'CSA'], ['y', 'csa']]);
+    });
+
     it('appends nothing when there are no Classes', () => {
       const select = document.createElement('select');
       appendClassOptions(select, null);

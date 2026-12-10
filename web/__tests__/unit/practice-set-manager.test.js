@@ -23,8 +23,32 @@ vi.mock('../../question-database-utils.js', () => ({
   getAllQuestions: (...args) => mockGetAllQuestions(...args),
 }));
 
+function bodyRows() {
+  return [...document.querySelectorAll('#practiceSetList tbody tr')];
+}
+
 function rowTitles() {
-  return [...document.querySelectorAll('#practiceSetList tr')].map((tr) => tr.cells[0].textContent);
+  return bodyRows().map((tr) => tr.cells[0].textContent);
+}
+
+/** @param {number} column */
+function columnCells(column) {
+  return bodyRows().map((tr) => tr.cells[column].textContent);
+}
+
+function headers() {
+  return [...document.querySelectorAll('#practiceSetList thead th')];
+}
+
+/** Each header's label as shown (arrow included) and its aria-sort. */
+function headerState() {
+  return headers().map((th) => [th.textContent, th.getAttribute('aria-sort')]);
+}
+
+/** @param {string} label */
+function clickHeader(label) {
+  const th = headers().find((h) => h.textContent.replace(/[▲▼]/, '').trim() === label);
+  th.querySelector('button').click();
 }
 
 /** @param {string} id @param {string} label */
@@ -44,7 +68,6 @@ function chooseClass(value) {
 function renderPage() {
   document.body.innerHTML = `
       <select id="classFilter"><option value="">All classes</option></select>
-      <select id="sortSelect"></select>
       <div id="practiceSetList"></div><button id="newPracticeSetBtn"></button>`;
 }
 
@@ -82,9 +105,7 @@ describe('practice-set-manager', () => {
 
       const list = document.getElementById('practiceSetList');
       expect(list.textContent).toContain('Unit 3 Review');
-      expect(list.textContent).toContain('2 questions');
       expect(list.textContent).toContain('Daily Practice');
-      expect(list.textContent).toContain('1 question');
       expect(list.querySelectorAll('a[href="/practice/unit-3-review"]')).toHaveLength(1);
     });
 
@@ -112,9 +133,8 @@ describe('practice-set-manager', () => {
 
       await main();
 
-      const cells = [...document.querySelectorAll('#practiceSetList tr')].map((tr) => tr.cells[1].textContent);
       expect(rowTitles()).toEqual(['Empty', 'Mixed']);
-      expect(cells).toEqual(['', 'AP CSA, AP CSP']);
+      expect(columnCells(1)).toEqual(['', 'AP CSA, AP CSP']);
     });
 
     it('offers All classes, each Class A-Z, then No class in the Class filter', async () => {
@@ -153,11 +173,23 @@ describe('practice-set-manager', () => {
       expect(document.querySelector('#practiceSetList table')).toBeNull();
     });
 
-    it('offers Name, Class and No URL first sorts, with Name chosen', async () => {
+    it('shows just the question count, 0 for an empty set', async () => {
+      mockGetAllPracticeSets.mockResolvedValue({
+        abc: { title: 'A', questionIds: ['qa', 'qp'] },
+        def: { title: 'B', questionIds: ['qa'] },
+        ghi: { title: 'C', questionIds: [] },
+      });
       await main();
-      const select = document.getElementById('sortSelect');
-      expect([...select.options].map((o) => o.textContent)).toEqual(['Name', 'Class', 'No URL first']);
-      expect(select.selectedOptions[0].textContent).toBe('Name');
+      expect(columnCells(2)).toEqual(['2', '1', '0']);
+    });
+
+    it('heads the table Title, Classes, Questions, URLs, each a button, opening on Title ascending', async () => {
+      mockGetAllPracticeSets.mockResolvedValue({ abc: { title: 'A', questionIds: [] } });
+      await main();
+      expect(headerState()).toEqual([
+        ['Title ▲', 'ascending'], ['Classes', null], ['Questions', null], ['URLs', null],
+      ]);
+      expect(headers().every((th) => th.querySelector('button'))).toBe(true);
     });
 
     describe('with sets in several Classes', () => {
@@ -166,46 +198,86 @@ describe('practice-set-manager', () => {
           abc: { title: 'Mixed', questionIds: ['qp', 'qa'] },
           def: { title: 'Alpha', questionIds: ['qp'] },
           ghi: { title: 'Bare', questionIds: [] },
+          jkl: { title: 'Csa', questionIds: ['qa', 'qa', 'qa'] },
         });
-        mockGetAllPracticeSetSlugs.mockResolvedValue({ alpha: 'def' });
+        mockGetAllPracticeSetSlugs.mockResolvedValue({ alpha: 'def', 'z-csa': 'jkl' });
       });
 
-      it('the Class sort lists a mixed set once under each of its Classes, sets with no Class last', async () => {
+      it('clicking a header sorts by it ascending; clicking it again flips the direction', async () => {
         await main();
-        choose('sortSelect', 'Class');
-        await vi.waitFor(() => expect(rowTitles()).toEqual(['Mixed', 'Alpha', 'Mixed', 'Bare']));
+
+        clickHeader('Classes');
+        expect(rowTitles()).toEqual(['Csa', 'Mixed', 'Alpha', 'Bare']);
+        expect(headerState()).toEqual([
+          ['Title', null], ['Classes ▲', 'ascending'], ['Questions', null], ['URLs', null],
+        ]);
+
+        clickHeader('Classes');
+        expect(rowTitles()).toEqual(['Bare', 'Alpha', 'Mixed', 'Csa']);
+        expect(headerState()[1]).toEqual(['Classes ▼', 'descending']);
+
+        clickHeader('Questions');
+        expect(rowTitles()).toEqual(['Bare', 'Alpha', 'Mixed', 'Csa']);
+        expect(headerState()[2]).toEqual(['Questions ▲', 'ascending']);
+
+        clickHeader('URLs');
+        expect(rowTitles()).toEqual(['Bare', 'Mixed', 'Alpha', 'Csa']);
+
+        clickHeader('Title');
+        clickHeader('Title');
+        expect(rowTitles()).toEqual(['Mixed', 'Csa', 'Bare', 'Alpha']);
+        expect(headerState()[0]).toEqual(['Title ▼', 'descending']);
+
+        clickHeader('Title');
+        expect(rowTitles()).toEqual(['Alpha', 'Bare', 'Csa', 'Mixed']);
+        expect(headerState()[0]).toEqual(['Title ▲', 'ascending']);
       });
 
-      it('No URL first lists sets with no URL before the rest', async () => {
+      it('lists each set once under the Classes sort, whatever the Class filter', async () => {
         await main();
-        choose('sortSelect', 'No URL first');
-        await vi.waitFor(() => expect(rowTitles()).toEqual(['Bare', 'Mixed', 'Alpha']));
+        clickHeader('Classes');
+        chooseClass('c1');
+        expect(rowTitles()).toEqual(['Csa', 'Mixed']);
+        chooseClass('(none)');
+        expect(rowTitles()).toEqual(['Bare']);
       });
 
-      it('reopens with the filter and sort last chosen in this browser', async () => {
+      it('reopens with the filter, column and direction last chosen in this browser', async () => {
+        await main();
+        choose('classFilter', 'AP CSA');
+        clickHeader('Questions');
+        clickHeader('Questions');
+
+        renderPage();
+        await main();
+
+        expect(document.getElementById('classFilter').selectedOptions[0].textContent).toBe('AP CSA');
+        expect(headerState()[2]).toEqual(['Questions ▼', 'descending']);
+        expect(rowTitles()).toEqual(['Csa', 'Mixed']);
+      });
+
+      it('reopens with the Class filter last chosen, even with the sort left alone', async () => {
         await main();
         choose('classFilter', 'AP CSP');
-        choose('sortSelect', 'No URL first');
 
         renderPage();
         await main();
 
         expect(document.getElementById('classFilter').selectedOptions[0].textContent).toBe('AP CSP');
-        expect(document.getElementById('sortSelect').selectedOptions[0].textContent).toBe('No URL first');
-        expect(rowTitles()).toEqual(['Mixed', 'Alpha']);
+        expect(rowTitles()).toEqual(['Alpha', 'Mixed']);
       });
 
-      it('reopens at All classes when the remembered Class was deleted', async () => {
+      it('reopens at All classes, keeping the sort, when the remembered Class was deleted', async () => {
         await main();
         choose('classFilter', 'AP CSP');
-        choose('sortSelect', 'Class');
+        clickHeader('URLs');
         mockGetClasses.mockResolvedValue({ c1: { name: 'AP CSA' } });
 
         renderPage();
         await main();
 
         expect(document.getElementById('classFilter').value).toBe('');
-        expect(document.getElementById('sortSelect').selectedOptions[0].textContent).toBe('Class');
+        expect(headerState()[3]).toEqual(['URLs ▲', 'ascending']);
       });
 
       it('still loads, filters and sorts when the browser blocks storage', async () => {
@@ -214,10 +286,10 @@ describe('practice-set-manager', () => {
         });
         try {
           await main();
-          expect(rowTitles()).toEqual(['Alpha', 'Bare', 'Mixed']);
+          expect(rowTitles()).toEqual(['Alpha', 'Bare', 'Csa', 'Mixed']);
           choose('classFilter', 'AP CSP');
-          choose('sortSelect', 'No URL first');
-          await vi.waitFor(() => expect(rowTitles()).toEqual(['Mixed', 'Alpha']));
+          clickHeader('URLs');
+          expect(rowTitles()).toEqual(['Mixed', 'Alpha']);
         } finally {
           blocked.mockRestore();
         }
