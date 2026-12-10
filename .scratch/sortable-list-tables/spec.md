@@ -1,6 +1,6 @@
 # Sortable list tables: Practice Sets, Questions and Pages
 
-Status: ready-for-agent
+Status: open (parent of issues 01–04)
 
 ## Problem Statement
 
