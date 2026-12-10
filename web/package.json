@@ -18,7 +18,8 @@
     "typecheck": "tsc -p jsconfig.json",
     "check:clock": "node scripts/clock-check.mjs",
     "check:clock:full": "node scripts/clock-check-full.mjs",
-    "check:schedule": "node scripts/schedule-check.mjs"
+    "check:schedule": "node scripts/schedule-check.mjs",
+    "make:icons": "node scripts/make-icons.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

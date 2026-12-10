@@ -33,17 +33,22 @@ describe('School Clock icons', () => {
     expect(html).toContain('<link rel="icon" href="/clock/favicon.ico" sizes="16x16 32x32" />');
     expect(html).toContain('<link rel="apple-touch-icon" href="/clock/apple-touch-icon.png" />');
   });
+});
 
-  it('has a favicon with 16 and 32 px PNG images', () => {
-    const ico = readFileSync(resolve(webDir, 'clock/favicon.ico'));
-    expect(ico.readUInt16LE(0)).toBe(0);
-    expect(ico.readUInt16LE(2)).toBe(1);
-    const count = ico.readUInt16LE(4);
-    const images = Array.from({ length: count }, (_, i) => {
-      const entry = 6 + i * 16;
-      const offset = ico.readUInt32LE(entry + 12);
-      return pngHeader(ico.subarray(offset, offset + ico.readUInt32LE(entry + 8)));
-    });
-    expect(images.map(({ width, height }) => [width, height])).toEqual([[16, 16], [32, 32]]);
+/** Width and height of each PNG image in an ICO file. */
+function icoSizes(ico) {
+  expect(ico.readUInt16LE(0)).toBe(0);
+  expect(ico.readUInt16LE(2)).toBe(1);
+  return Array.from({ length: ico.readUInt16LE(4) }, (_, i) => {
+    const entry = 6 + i * 16;
+    const offset = ico.readUInt32LE(entry + 12);
+    const { width, height } = pngHeader(ico.subarray(offset, offset + ico.readUInt32LE(entry + 8)));
+    return [width, height];
+  });
+}
+
+describe('favicons', () => {
+  it.each(['favicon.ico', 'clock/favicon.ico'])('%s has 16 and 32 px PNG images', (file) => {
+    expect(icoSizes(readFileSync(resolve(webDir, file)))).toEqual([[16, 16], [32, 32]]);
   });
 });
