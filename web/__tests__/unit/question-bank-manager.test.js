@@ -69,6 +69,19 @@ describe('question-bank-manager', () => {
       expect(list.querySelector('code').textContent).toBe('[[q:arithmetic-1]]');
     });
 
+    it('draws the Question Links cell as [[q:slug]] code separated by commas, or a muted placeholder', async () => {
+      mockGetAllQuestions.mockResolvedValue({ a: { stem: [], topic: 't' }, b: { stem: [], topic: 't' } });
+      mockGetAllQuestionSlugs.mockResolvedValue({ 'loop-1': 'a', 'loop-2': 'a' });
+
+      await main();
+
+      const cells = [...document.querySelectorAll('#questionList tr')].map((tr) => tr.cells[3].innerHTML);
+      expect(cells).toEqual([
+        '<code>[[q:loop-1]]</code>, <code>[[q:loop-2]]</code>',
+        '<span class="slug-empty">No Question Link assigned</span>',
+      ]);
+    });
+
     it('falls back to a placeholder label for a question with no stem text yet', async () => {
       mockGetAllQuestions.mockResolvedValue({ abc: { stem: [], classId: null, topic: '' } });
 

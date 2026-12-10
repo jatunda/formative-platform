@@ -109,6 +109,21 @@ describe('practice-set-manager', () => {
       expect(list.querySelectorAll('a[href="/practice/unit-3-review"]')).toHaveLength(1);
     });
 
+    it('draws the URLs cell as new-tab links separated by commas, or a muted placeholder', async () => {
+      mockGetAllPracticeSets.mockResolvedValue({ abc: { title: 'A', questionIds: [] }, def: { title: 'B', questionIds: [] } });
+      mockGetAllPracticeSetSlugs.mockResolvedValue({ 'unit-3': 'abc', 'unit-3-b': 'abc' });
+
+      await main();
+
+
+      const cells = bodyRows().map((tr) => tr.cells[3].innerHTML);
+      expect(cells).toEqual([
+        '<a href="/practice/unit-3" target="_blank" rel="noopener">/practice/unit-3</a>, '
+          + '<a href="/practice/unit-3-b" target="_blank" rel="noopener">/practice/unit-3-b</a>',
+        '<span class="slug-empty">No URL assigned</span>',
+      ]);
+    });
+
     it('shows a placeholder for a practice set with no assigned slug', async () => {
       mockGetAllPracticeSets.mockResolvedValue({ abc: { title: 'Draft', questionIds: [] } });
 

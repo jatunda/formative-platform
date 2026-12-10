@@ -205,6 +205,42 @@ export function appendClassOptions(select, classes) {
 }
 
 /**
+ * A list table's links cell (a row's URLs or Question Links): each link drawn
+ * by `drawLink`, separated by commas, or a muted placeholder when there are
+ * none.
+ * @param {string[]} slugs
+ * @param {string} emptyText - e.g. "No URL assigned"
+ * @param {(slug: string) => HTMLElement} drawLink
+ * @returns {HTMLTableCellElement}
+ */
+export function createLinksCell(slugs, emptyText, drawLink) {
+  const cell = document.createElement('td');
+  if (slugs.length === 0) {
+    cell.appendChild(createElement('span', 'slug-empty', emptyText));
+    return cell;
+  }
+  slugs.forEach((slug, i) => {
+    if (i > 0) cell.appendChild(document.createTextNode(', '));
+    cell.appendChild(drawLink(slug));
+  });
+  return cell;
+}
+
+/**
+ * A link that opens in a new tab and shows its own address.
+ * @param {string} href
+ * @returns {HTMLAnchorElement}
+ */
+export function createNewTabLink(href) {
+  const link = document.createElement('a');
+  link.href = href;
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.textContent = href;
+  return link;
+}
+
+/**
  * A list table's header row: one button per column, the sorted column marked
  * with aria-sort and an arrow (▲ ascending, ▼ descending). Clicking a header
  * calls `onSort` with the next sort (see nextSort); the page owns the sort

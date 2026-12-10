@@ -11,7 +11,7 @@ import {
   getAllPages,
   getAllSlugs
 } from './page-database-utils.js';
-import { createSortableHeader } from './ui-components.js';
+import { createLinksCell, createNewTabLink, createSortableHeader } from './ui-components.js';
 import { browserLocalStorage } from './storage.js';
 import { listPages, createListPrefsStore } from './page-list.js';
 
@@ -51,23 +51,7 @@ function renderPageList(listEl, { pages, slugs }, sort, onSort) {
     titleLink.textContent = title;
     titleCell.appendChild(titleLink);
 
-    const slugsCell = document.createElement('td');
-    if (slugs.length === 0) {
-      const span = document.createElement('span');
-      span.className = 'slug-empty';
-      span.textContent = 'No URL assigned';
-      slugsCell.appendChild(span);
-    } else {
-      slugs.forEach((slug, i) => {
-        if (i > 0) slugsCell.appendChild(document.createTextNode(', '));
-        const link = document.createElement('a');
-        link.href = `/p/${slug}`;
-        link.target = '_blank';
-        link.rel = 'noopener';
-        link.textContent = `/p/${slug}`;
-        slugsCell.appendChild(link);
-      });
-    }
+    const slugsCell = createLinksCell(slugs, 'No URL assigned', (slug) => createNewTabLink(`/p/${slug}`));
 
     row.appendChild(titleCell);
     row.appendChild(slugsCell);

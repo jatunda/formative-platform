@@ -13,7 +13,7 @@ import {
   getAllQuestionSlugs
 } from './question-database-utils.js';
 import { deriveQuestionLabel } from './question-label.js';
-import { appendClassOptions } from './ui-components.js';
+import { appendClassOptions, createElement, createLinksCell } from './ui-components.js';
 import { slugsByEntity } from './slug-index.js';
 
 async function renderQuestionList(listEl, classes, { classId, topic }) {
@@ -57,20 +57,8 @@ async function renderQuestionList(listEl, classes, { classId, topic }) {
     const topicCell = document.createElement('td');
     topicCell.textContent = data.topic || '(no topic)';
 
-    const linksCell = document.createElement('td');
-    if (slugs.length === 0) {
-      const span = document.createElement('span');
-      span.className = 'slug-empty';
-      span.textContent = 'No Question Link assigned';
-      linksCell.appendChild(span);
-    } else {
-      slugs.forEach((slug, i) => {
-        if (i > 0) linksCell.appendChild(document.createTextNode(', '));
-        const code = document.createElement('code');
-        code.textContent = `[[q:${slug}]]`;
-        linksCell.appendChild(code);
-      });
-    }
+    const linksCell = createLinksCell(slugs, 'No Question Link assigned',
+      (slug) => createElement('code', '', `[[q:${slug}]]`));
 
     row.appendChild(labelCell);
     row.appendChild(classCell);

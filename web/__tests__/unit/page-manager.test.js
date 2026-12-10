@@ -70,6 +70,20 @@ describe('page-manager', () => {
       expect(list.querySelectorAll('a[href="/p/syllabus-2026"]')).toHaveLength(1);
     });
 
+    it('draws the URLs cell as new-tab links separated by commas, or a muted placeholder', async () => {
+      mockGetAllPages.mockResolvedValue({ abc: { title: 'A' }, def: { title: 'B' } });
+      mockGetAllSlugs.mockResolvedValue({ syllabus: 'abc', 'syllabus-2026': 'abc' });
+
+      await main();
+
+      const cells = [...document.querySelectorAll('#pageList tbody tr')].map((tr) => tr.cells[1].innerHTML);
+      expect(cells).toEqual([
+        '<a href="/p/syllabus" target="_blank" rel="noopener">/p/syllabus</a>, '
+          + '<a href="/p/syllabus-2026" target="_blank" rel="noopener">/p/syllabus-2026</a>',
+        '<span class="slug-empty">No URL assigned</span>',
+      ]);
+    });
+
     it('shows a placeholder for a page with no assigned slug', async () => {
       mockGetAllPages.mockResolvedValue({ abc: { title: 'Draft' } });
 

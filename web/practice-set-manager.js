@@ -13,7 +13,7 @@ import {
 } from './practice-set-database-utils.js';
 import { getClasses } from './database-utils.js';
 import { getAllQuestions } from './question-database-utils.js';
-import { appendClassOptions, appendOption, createSortableHeader } from './ui-components.js';
+import { appendClassOptions, appendOption, createLinksCell, createNewTabLink, createSortableHeader } from './ui-components.js';
 import { browserLocalStorage } from './storage.js';
 import { NO_CLASS } from './list-rules.js';
 import { listPracticeSets, createListPrefsStore } from './practice-set-list.js';
@@ -69,23 +69,7 @@ function renderPracticeSetList(listEl, { practiceSets, slugs, questions, classes
     const countCell = document.createElement('td');
     countCell.textContent = String(questionCount);
 
-    const slugsCell = document.createElement('td');
-    if (slugs.length === 0) {
-      const span = document.createElement('span');
-      span.className = 'slug-empty';
-      span.textContent = 'No URL assigned';
-      slugsCell.appendChild(span);
-    } else {
-      slugs.forEach((slug, i) => {
-        if (i > 0) slugsCell.appendChild(document.createTextNode(', '));
-        const link = document.createElement('a');
-        link.href = `/practice/${slug}`;
-        link.target = '_blank';
-        link.rel = 'noopener';
-        link.textContent = `/practice/${slug}`;
-        slugsCell.appendChild(link);
-      });
-    }
+    const slugsCell = createLinksCell(slugs, 'No URL assigned', (slug) => createNewTabLink(`/practice/${slug}`));
 
     row.appendChild(titleCell);
     row.appendChild(classCell);
