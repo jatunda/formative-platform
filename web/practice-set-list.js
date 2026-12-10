@@ -6,8 +6,8 @@
 import { slugsByEntity } from './slug-index.js';
 import { UNTITLED_PRACTICE_SET_LOWERCASE } from './constants.js';
 import {
-  ALL_CLASSES, NO_CLASS, ASCENDING, compareBlankLast, compareLinks, compareText, createListChoicesStore,
-  isClassFilterValue, sortRows,
+  ALL_CLASSES, ASCENDING, compareBlankLast, compareLinks, compareText, createListChoicesStore,
+  isClassFilterValue, passesClassFilter, sortRows,
 } from './list-rules.js';
 
 /**
@@ -34,7 +34,7 @@ export function listPracticeSets({ practiceSets, questions, classes, slugs, filt
   const slugsById = slugsByEntity(slugs);
   const rows = Object.entries(practiceSets || {})
     .map(([id, data]) => toRow(id, data, questions, classes, slugsById[id] || []))
-    .filter((row) => passesClassFilter(row, filter));
+    .filter((row) => passesClassFilter(row.classIds, filter));
   return sortRows(rows, COMPARE_COLUMN, sort);
 }
 
@@ -65,13 +65,6 @@ function toRow(id, data, questions, classes, slugs) {
     classIds: sorted.map((c) => c.classId),
     classNames: sorted.map((c) => c.name),
   };
-}
-
-/** @param {PracticeSetRow} row @param {string} filter */
-function passesClassFilter(row, filter) {
-  if (filter === ALL_CLASSES) return true;
-  if (filter === NO_CLASS) return row.classIds.length === 0;
-  return row.classIds.includes(filter);
 }
 
 /**

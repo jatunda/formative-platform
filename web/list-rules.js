@@ -80,6 +80,18 @@ export function isClassFilterValue(value, classes) {
 }
 
 /**
+ * Whether a row passes the Class filter: All classes keeps every row, No
+ * class keeps rows with no Class, a Class keeps rows that have it.
+ * @param {string[]} classIds - the row's Classes (that still exist)
+ * @param {string} filter - a Class id, ALL_CLASSES or NO_CLASS
+ */
+export function passesClassFilter(classIds, filter) {
+  if (filter === ALL_CLASSES) return true;
+  if (filter === NO_CLASS) return classIds.length === 0;
+  return classIds.includes(filter);
+}
+
+/**
  * @typedef {{ sort: Sort, filters: Record<string, string> }} ListChoices
  *   `filters` holds each of the list's filters by name.
  */
