@@ -23,13 +23,15 @@
 
 	<div class="list-controls">
 		<button id="newPracticeSetBtn" class="schedule-action-btn">New Practice Set</button>
-		<label for="classFilter">Class:</label>
-		<select id="classFilter">
-			<option value="">All classes</option>
-		</select>
+		<span class="list-filter">
+			<label for="classFilter">Class:</label>
+			<select id="classFilter">
+				<option value="">All classes</option>
+			</select>
+		</span>
 	</div>
 
-	<div id="practiceSetList"></div>
+	<div id="practiceSetList" class="list-table-scroll"></div>
 </body>
 
 </html>

@@ -23,17 +23,21 @@
 
 	<div class="list-controls">
 		<button id="newQuestionBtn" class="schedule-action-btn">New Question</button>
-		<label for="classFilter">Class:</label>
-		<select id="classFilter">
-			<option value="">All classes</option>
-		</select>
-		<label for="topicFilter">Topic:</label>
-		<select id="topicFilter">
-			<option value="">All topics</option>
-		</select>
+		<span class="list-filter">
+			<label for="classFilter">Class:</label>
+			<select id="classFilter">
+				<option value="">All classes</option>
+			</select>
+		</span>
+		<span class="list-filter">
+			<label for="topicFilter">Topic:</label>
+			<select id="topicFilter">
+				<option value="">All topics</option>
+			</select>
+		</span>
 	</div>
 
-	<div id="questionList"></div>
+	<div id="questionList" class="list-table-scroll"></div>
 </body>
 
 </html>

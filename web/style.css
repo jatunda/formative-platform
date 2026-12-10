@@ -1817,6 +1817,7 @@ ol.lesson-list {
 .page-manager-table td {
   padding: var(--spacing-sm) var(--spacing-md);
   border-bottom: 1px solid var(--border-color);
+  overflow-wrap: break-word;
 }
 
 /* A list page's controls (the New button, then its filters) on one row above
@@ -1833,6 +1834,28 @@ ol.lesson-list {
 .list-controls select {
   width: auto;
   max-width: 100%;
+}
+
+/* The New button's label stays on one line (.schedule-action-btn alone is a
+   fixed 110px, too narrow for "New Practice Set"). */
+.list-controls .schedule-action-btn {
+  width: auto;
+  max-width: none;
+  white-space: nowrap;
+}
+
+/* A filter's label and its dropdown wrap together, never apart. */
+.list-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  max-width: 100%;
+}
+
+/* The list under the controls scrolls sideways on its own if its table is
+   ever wider than the screen, so the page itself never does. */
+.list-table-scroll {
+  overflow-x: auto;
 }
 
 /* A list table's header (ui-components.js createSortableHeader): each
@@ -1852,7 +1875,24 @@ ol.lesson-list {
   background: none;
   font-weight: bold;
   text-align: left;
+}
+
+/* Drawn inside the button, so .list-table-scroll does not clip it. */
+.sortable-header-btn:focus-visible {
+  outline-offset: -2px;
+}
+
+/* The sort arrow stays beside its column's name when the name wraps. */
+.sortable-header-btn [aria-hidden="true"] {
   white-space: nowrap;
+}
+
+/* Phones: tighter cells so a list table fits the screen's width. */
+@media (max-width: 600px) {
+  .page-manager-table td,
+  .sortable-header-btn {
+    padding: var(--spacing-sm) var(--spacing-xs);
+  }
 }
 
 #slugList {
