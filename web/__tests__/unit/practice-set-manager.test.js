@@ -248,6 +248,16 @@ describe('practice-set-manager', () => {
         expect(headerState()[0]).toEqual(['Title ▲', 'ascending']);
       });
 
+      it('keeps keyboard focus on the clicked header after the table is redrawn', async () => {
+        await main();
+
+        clickHeader('Questions');
+        expect(document.activeElement?.closest('th')?.textContent).toBe('Questions ▲');
+
+        clickHeader('Questions');
+        expect(document.activeElement?.closest('th')?.textContent).toBe('Questions ▼');
+      });
+
       it('lists each set once under the Classes sort, whatever the Class filter', async () => {
         await main();
         clickHeader('Classes');

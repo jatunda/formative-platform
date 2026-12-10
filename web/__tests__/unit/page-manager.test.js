@@ -141,6 +141,12 @@ describe('page-manager', () => {
         expect(headerState()).toEqual([['Title ▼', 'descending'], ['URLs', null]]);
       });
 
+      it('keeps keyboard focus on the clicked header after the table is redrawn', async () => {
+        await main();
+        clickHeader('URLs');
+        expect(document.activeElement?.closest('th')?.textContent).toBe('URLs ▲');
+      });
+
       it('reopens with the column and direction last chosen in this browser', async () => {
         await main();
         clickHeader('URLs');

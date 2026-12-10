@@ -197,6 +197,12 @@ describe('question-bank-manager', () => {
         expect(headerState()[0]).toEqual(['Question ▼', 'descending']);
       });
 
+      it('keeps keyboard focus on the clicked header after the table is redrawn', async () => {
+        await main();
+        clickHeader('Topic');
+        expect(document.activeElement?.closest('th')?.textContent).toBe('Topic ▲');
+      });
+
       it('offers All topics, each topic of the Questions once A-Z, then No topic in the Topic filter', async () => {
         await main();
         expect(optionLabels('topicFilter')).toEqual(['All topics', 'arrays', 'Loops', 'Strings', 'No topic']);

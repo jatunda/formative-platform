@@ -244,7 +244,9 @@ export function createNewTabLink(href) {
  * A list table's header row: one button per column, the sorted column marked
  * with aria-sort and an arrow (▲ ascending, ▼ descending). Clicking a header
  * calls `onSort` with the next sort (see nextSort); the page owns the sort
- * and redraws the table, header included.
+ * and redraws the table, header included, after which the clicked column's
+ * new header button gets focus (found in the nearest ancestor the redraw
+ * kept), so a keyboard user stays on the header.
  * @param {{ key: string, label: string }[]} columns
  * @param {import('./list-rules.js').Sort} sort
  * @param {(sort: import('./list-rules.js').Sort) => void} onSort
@@ -267,7 +269,15 @@ export function createSortableHeader(columns, sort, onSort) {
       arrow.textContent = sort.direction === ASCENDING ? ' ▲' : ' ▼';
       button.appendChild(arrow);
     }
-    button.onclick = () => onSort(nextSort(sort, key));
+    button.dataset.sortKey = key;
+    button.onclick = () => {
+      const ancestors = [];
+      for (let el = thead.parentElement; el; el = el.parentElement) ancestors.push(el);
+      onSort(nextSort(sort, key));
+      const host = ancestors.find((el) => el.isConnected);
+      const buttons = host ? [...host.querySelectorAll('.sortable-header-btn')] : [];
+      buttons.find((b) => b.dataset.sortKey === key)?.focus();
+    };
     th.appendChild(button);
     row.appendChild(th);
   }
