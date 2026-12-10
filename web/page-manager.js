@@ -6,22 +6,32 @@ window.teacherAuth = new TeacherAuth();
 import { db } from './firebase-config.js';
 import { initializeDatabase } from './database-handle.js';
 import { renderTeacherNav } from './teacher-nav.js';
-import { slugsByEntity } from './slug-index.js';
 import {
   createNewPage,
   getAllPages,
   getAllSlugs
 } from './page-database-utils.js';
-import { UNTITLED_PAGE_LOWERCASE } from './constants.js';
+import { createSortableHeader } from './ui-components.js';
+import { browserLocalStorage } from './storage.js';
+import { listPages, createListPrefsStore } from './page-list.js';
 
-async function renderPageList(listEl) {
-  listEl.innerHTML = '<p>Loading pages...</p>';
+/** The table's columns (see page-list.js's PAGE_COLUMNS). */
+const COLUMNS = [
+  { key: 'title', label: 'Title' },
+  { key: 'urls', label: 'URLs' },
+];
 
-  const [allPages, allSlugs] = await Promise.all([getAllPages(), getAllSlugs()]);
-  const slugsByPage = slugsByEntity(allSlugs);
-  const pageIds = allPages ? Object.keys(allPages).sort() : [];
-
-  if (pageIds.length === 0) {
+/**
+ * Draw the list for the current sort from data already read.
+ * @param {HTMLElement} listEl
+ * @param {{ pages: object | null, slugs: Record<string, string> | null }} data
+ * @param {import('./list-rules.js').Sort} sort
+ * @param {(sort: import('./list-rules.js').Sort) => void} onSort - a header
+ *   was clicked
+ */
+function renderPageList(listEl, { pages, slugs }, sort, onSort) {
+  const rows = listPages({ pages, slugs, sort });
+  if (rows.length === 0) {
     listEl.innerHTML = '<p>No pages yet. Click "New Page" to create one.</p>';
     return;
   }
@@ -29,11 +39,10 @@ async function renderPageList(listEl) {
   listEl.innerHTML = '';
   const table = document.createElement('table');
   table.className = 'page-manager-table';
+  table.appendChild(createSortableHeader(COLUMNS, sort, onSort));
+  const body = table.createTBody();
 
-  pageIds.forEach(pageId => {
-    const title = allPages[pageId]?.title || UNTITLED_PAGE_LOWERCASE;
-    const slugs = slugsByPage[pageId] || [];
-
+  rows.forEach(({ id: pageId, title, slugs }) => {
     const row = document.createElement('tr');
 
     const titleCell = document.createElement('td');
@@ -62,7 +71,7 @@ async function renderPageList(listEl) {
 
     row.appendChild(titleCell);
     row.appendChild(slugsCell);
-    table.appendChild(row);
+    body.appendChild(row);
   });
 
   listEl.appendChild(table);
@@ -80,7 +89,18 @@ export async function main() {
     window.location.href = `page-editor.html?page=${pageId}`;
   };
 
-  await renderPageList(listEl);
+  listEl.innerHTML = '<p>Loading pages...</p>';
+  const [pages, slugs] = await Promise.all([getAllPages(), getAllSlugs()]);
+  const data = { pages, slugs };
+
+  const prefs = createListPrefsStore(browserLocalStorage());
+  const view = prefs.load();
+  const render = () => renderPageList(listEl, data, view.sort, (sort) => {
+    view.sort = sort;
+    prefs.save(view);
+    render();
+  });
+  render();
 }
 
 if (document.getElementById('pageList')) {
