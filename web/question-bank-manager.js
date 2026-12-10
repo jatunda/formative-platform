@@ -15,7 +15,7 @@ import {
 import { appendClassOptions, appendOption, createElement, createLinksCell, createSortableHeader } from './ui-components.js';
 import { browserLocalStorage } from './storage.js';
 import { NO_CLASS } from './list-rules.js';
-import { listQuestions, createListPrefsStore } from './question-list.js';
+import { listQuestions, listTopicOptions, topicFilterFor, createListPrefsStore } from './question-list.js';
 
 /** The table's columns (see question-list.js's QUESTION_COLUMNS). */
 const COLUMNS = [
@@ -30,14 +30,14 @@ const COLUMNS = [
  * @param {HTMLElement} listEl
  * @param {{ questions: object | null, slugs: Record<string, string> | null,
  *   classes: object | null }} data
- * @param {{ classFilter: string, topicSearch: string,
+ * @param {{ classFilter: string, topicFilter: string,
  *   sort: import('./list-rules.js').Sort }} view - classFilter: a Class id,
- *   ALL_CLASSES or NO_CLASS
+ *   ALL_CLASSES or NO_CLASS; topicFilter: a value of listTopicOptions' entries
  * @param {(sort: import('./list-rules.js').Sort) => void} onSort - a header
  *   was clicked
  */
-function renderQuestionList(listEl, { questions, slugs, classes }, { classFilter, topicSearch, sort }, onSort) {
-  const rows = listQuestions({ questions, classes, slugs, classFilter, topicSearch, sort });
+function renderQuestionList(listEl, { questions, slugs, classes }, { classFilter, topicFilter, sort }, onSort) {
+  const rows = listQuestions({ questions, classes, slugs, classFilter, topicFilter, sort });
   if (rows.length === 0) {
     listEl.innerHTML = '<p>No questions match these filters.</p>';
     return;
@@ -77,6 +77,19 @@ function renderQuestionList(listEl, { questions, slugs, classes }, { classFilter
   listEl.appendChild(table);
 }
 
+/**
+ * Fill the Topic dropdown with the entries for the current Class filter and
+ * select the current Topic.
+ * @param {HTMLSelectElement} select
+ * @param {{ questions: object | null, classes: object | null }} data
+ * @param {{ classFilter: string, topicFilter: string }} view
+ */
+function drawTopicOptions(select, { questions, classes }, { classFilter, topicFilter }) {
+  select.replaceChildren();
+  listTopicOptions({ questions, classes, classFilter }).forEach(({ value, label }) => appendOption(select, value, label));
+  select.value = topicFilter;
+}
+
 export async function main() {
   initializeDatabase(db);
   renderTeacherNav('questions');
@@ -84,7 +97,7 @@ export async function main() {
   const listEl = document.getElementById('questionList');
   const newQuestionBtn = document.getElementById('newQuestionBtn');
   const classFilter = /** @type {HTMLSelectElement} */ (document.getElementById('classFilter'));
-  const topicFilter = /** @type {HTMLInputElement} */ (document.getElementById('topicFilter'));
+  const topicFilter = /** @type {HTMLSelectElement} */ (document.getElementById('topicFilter'));
 
   newQuestionBtn.onclick = async () => {
     const questionId = await createNewQuestion();
@@ -99,10 +112,11 @@ export async function main() {
   appendOption(classFilter, NO_CLASS, 'No class');
 
   const prefs = createListPrefsStore(browserLocalStorage());
-  const view = { ...prefs.load(classes), topicSearch: topicFilter.value };
+  const view = prefs.load(classes, questions);
   classFilter.value = view.classFilter;
+  drawTopicOptions(topicFilter, data, view);
 
-  const remember = () => prefs.save({ classFilter: view.classFilter, sort: view.sort });
+  const remember = () => prefs.save(view);
   const render = () => renderQuestionList(listEl, data, view, (sort) => {
     view.sort = sort;
     remember();
@@ -110,11 +124,14 @@ export async function main() {
   });
   classFilter.onchange = () => {
     view.classFilter = classFilter.value;
+    view.topicFilter = topicFilterFor({ ...data, classFilter: view.classFilter, topicFilter: view.topicFilter });
+    drawTopicOptions(topicFilter, data, view);
     remember();
     render();
   };
-  topicFilter.oninput = () => {
-    view.topicSearch = topicFilter.value;
+  topicFilter.onchange = () => {
+    view.topicFilter = topicFilter.value;
+    remember();
     render();
   };
   render();

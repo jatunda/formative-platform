@@ -22,7 +22,7 @@ function renderDom() {
   document.body.innerHTML = `
     <button id="newQuestionBtn"></button>
     <select id="classFilter"><option value="">All classes</option></select>
-    <input id="topicFilter" />
+    <select id="topicFilter"><option value="">All topics</option></select>
     <div id="questionList"></div>
   `;
 }
@@ -62,11 +62,21 @@ function chooseClass(label) {
   select.dispatchEvent(new Event('change'));
 }
 
-/** @param {string} text */
-function typeTopic(text) {
-  const input = /** @type {HTMLInputElement} */ (document.getElementById('topicFilter'));
-  input.value = text;
-  input.dispatchEvent(new Event('input'));
+/** @param {string} label */
+function chooseTopic(label) {
+  const select = /** @type {HTMLSelectElement} */ (document.getElementById('topicFilter'));
+  select.value = [...select.options].find((o) => o.textContent === label).value;
+  select.dispatchEvent(new Event('change'));
+}
+
+/** @param {string} id - the dropdown's labels, in order */
+function optionLabels(id) {
+  return [.../** @type {HTMLSelectElement} */ (document.getElementById(id)).options].map((o) => o.textContent);
+}
+
+/** @param {string} id - the chosen option's label */
+function chosenLabel(id) {
+  return /** @type {HTMLSelectElement} */ (document.getElementById(id)).selectedOptions[0]?.textContent;
 }
 
 /** @param {string} text */
@@ -187,6 +197,39 @@ describe('question-bank-manager', () => {
         expect(headerState()[0]).toEqual(['Question ▼', 'descending']);
       });
 
+      it('offers All topics, each topic of the Questions once A-Z, then No topic in the Topic filter', async () => {
+        await main();
+        expect(optionLabels('topicFilter')).toEqual(['All topics', 'arrays', 'Loops', 'Strings', 'No topic']);
+        expect(chosenLabel('topicFilter')).toBe('All topics');
+      });
+
+      it("lists only the topics of the Questions the Class filter allows", async () => {
+        await main();
+        chooseClass('AP CS A');
+        expect(optionLabels('topicFilter')).toEqual(['All topics', 'Loops', 'Strings']);
+        chooseClass('AP CS P');
+        expect(optionLabels('topicFilter')).toEqual(['All topics', 'loops']);
+        chooseClass('No class');
+        expect(optionLabels('topicFilter')).toEqual(['All topics', 'arrays', 'No topic']);
+      });
+
+      it('keeps the Topic when the new Class offers it, otherwise goes back to All topics', async () => {
+        await main();
+        chooseTopic('Loops');
+        chooseClass('AP CS P');
+        expect(chosenLabel('topicFilter')).toBe('loops');
+        expect(rowLabels()).toEqual(['Alpha']);
+
+        chooseClass('No class');
+        expect(chosenLabel('topicFilter')).toBe('All topics');
+        expect(rowLabels()).toEqual(['Gone', 'Untagged']);
+
+        chooseTopic('No topic');
+        chooseClass('AP CS A');
+        expect(chosenLabel('topicFilter')).toBe('All topics');
+        expect(rowLabels()).toEqual(['Beta', 'Zeta']);
+      });
+
       it('No class shows untagged Questions and those tagged with a deleted Class', async () => {
         await main();
         chooseClass('No class');
@@ -198,9 +241,9 @@ describe('question-bank-manager', () => {
       });
 
       it('says so when the filters match nothing', async () => {
+        mockGetClasses.mockResolvedValue({ c1: { name: 'AP CS A' }, c2: { name: 'AP CS P' }, c3: { name: 'Empty' } });
         await main();
-        chooseClass('AP CS P');
-        typeTopic('strings');
+        chooseClass('Empty');
         expect(document.getElementById('questionList').textContent).toContain('No questions match these filters');
         expect(document.querySelector('#questionList table')).toBeNull();
       });
@@ -209,7 +252,7 @@ describe('question-bank-manager', () => {
         await main();
         clickHeader('Topic');
         chooseClass('AP CS A');
-        typeTopic('loop');
+        chooseTopic('Loops');
         expect(rowLabels()).toEqual(['Zeta']);
         expect(mockGetAllQuestions).toHaveBeenCalledTimes(1);
         expect(mockGetAllQuestionSlugs).toHaveBeenCalledTimes(1);
@@ -256,6 +299,37 @@ describe('question-bank-manager', () => {
         expect(rowLabels()).toEqual(['Untagged', 'Alpha', 'Zeta', 'Beta', 'Gone']);
       });
 
+      it('reopens with the Topic last chosen in this browser', async () => {
+        await main();
+        chooseClass('AP CS A');
+        chooseTopic('Strings');
+
+        renderDom();
+        await main();
+
+        expect(chosenLabel('classFilter')).toBe('AP CS A');
+        expect(optionLabels('topicFilter')).toEqual(['All topics', 'Loops', 'Strings']);
+        expect(chosenLabel('topicFilter')).toBe('Strings');
+        expect(rowLabels()).toEqual(['Beta']);
+      });
+
+      it("reopens at All topics when the remembered Class no longer offers the remembered Topic", async () => {
+        await main();
+        chooseClass('AP CS A');
+        chooseTopic('Strings');
+        mockGetAllQuestions.mockResolvedValue({
+          a: { stem: stem('Zeta'), classId: 'c1', topic: 'Loops' },
+          e: { stem: stem('Beta'), classId: 'c2', topic: 'Strings' },
+        });
+
+        renderDom();
+        await main();
+
+        expect(chosenLabel('classFilter')).toBe('AP CS A');
+        expect(chosenLabel('topicFilter')).toBe('All topics');
+        expect(rowLabels()).toEqual(['Zeta']);
+      });
+
       it('still loads, filters and sorts when the browser blocks storage', async () => {
         const blocked = vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
           throw new DOMException('blocked', 'SecurityError');
@@ -289,20 +363,40 @@ describe('question-bank-manager', () => {
       expect(list.textContent).not.toContain('Class P question');
     });
 
-    it('filters by topic substring, case-insensitively', async () => {
+    it('shows Questions with any spelling of the chosen topic, and No topic shows those with none', async () => {
       mockGetAllQuestions.mockResolvedValue({
-        a: { stem: [{ type: 'text', value: 'Loops question' }], classId: 'c1', topic: 'Loops' },
-        b: { stem: [{ type: 'text', value: 'Arrays question' }], classId: 'c1', topic: 'Arrays' },
+        a: { stem: stem('Loops question'), classId: 'c1', topic: 'Loops' },
+        b: { stem: stem('Spaced question'), classId: 'c1', topic: ' LOOPS  ' },
+        c: { stem: stem('Nested question'), classId: 'c1', topic: 'nested loops' },
+        d: { stem: stem('Bare question'), classId: 'c1' },
+        e: { stem: stem('Blank question'), classId: 'c2', topic: '  ' },
       });
 
       await main();
-      document.getElementById('topicFilter').value = 'loop';
-      document.getElementById('topicFilter').oninput();
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(optionLabels('topicFilter')).toEqual(['All topics', 'Loops', 'nested loops', 'No topic']);
 
-      const list = document.getElementById('questionList');
-      expect(list.textContent).toContain('Loops question');
-      expect(list.textContent).not.toContain('Arrays question');
+      chooseTopic('Loops');
+      expect(rowLabels()).toEqual(['Loops question', 'Spaced question']);
+      chooseTopic('No topic');
+      expect(rowLabels()).toEqual(['Bare question', 'Blank question']);
+      chooseTopic('All topics');
+      expect(rowLabels()).toHaveLength(5);
+    });
+
+    it('keeps a real topic named like a fixed value as its own entry', async () => {
+      mockGetAllQuestions.mockResolvedValue({
+        a: { stem: stem('Named none'), classId: 'c1', topic: '(none)' },
+        b: { stem: stem('Bare'), classId: 'c1' },
+        c: { stem: stem('Blank name'), classId: 'c1', topic: '' },
+      });
+
+      await main();
+      expect(optionLabels('topicFilter')).toEqual(['All topics', '(none)', 'No topic']);
+
+      chooseTopic('(none)');
+      expect(rowLabels()).toEqual(['Named none']);
+      chooseTopic('No topic');
+      expect(rowLabels()).toEqual(['Bare', 'Blank name']);
     });
 
     it('creates a new question and navigates to its editor when New Question is clicked', async () => {

@@ -25,31 +25,115 @@ import {
  * @param {{ questions: Record<string, QuestionData> | null,
  *   classes: Record<string, ClassData> | null,
  *   slugs?: Record<string, string> | null,
- *   classFilter: string, topicSearch?: string,
+ *   classFilter: string, topicFilter?: string,
  *   sort?: import('./list-rules.js').Sort }} input
  *   `slugs` maps each Question Link slug to its Question id; `classFilter` is
- *   a Class id, ALL_CLASSES or NO_CLASS; `topicSearch` keeps Questions whose
- *   topic contains it (ignoring capitals; blank keeps all); `sort` is over
- *   QUESTION_COLUMNS.
+ *   a Class id, ALL_CLASSES or NO_CLASS; `topicFilter` is a value of one of
+ *   listTopicOptions' entries; `sort` is over QUESTION_COLUMNS.
  * @returns {QuestionRow[]}
  */
-export function listQuestions({ questions, classes, slugs, classFilter, topicSearch = '', sort = DEFAULT_SORT }) {
+export function listQuestions({ questions, classes, slugs, classFilter, topicFilter = ALL_TOPICS, sort = DEFAULT_SORT }) {
   const slugsById = slugsByEntity(slugs);
-  const search = topicSearch.trim().toLowerCase();
-  const rows = Object.entries(questions || {}).map(([id, data]) => {
+  const rows = questionsInClass(questions, classes, classFilter).map(({ id, data, classId, className }) => ({
+    id,
+    label: deriveQuestionLabel(data),
+    classId,
+    className,
+    topic: data.topic || '',
+    slugs: slugsById[id] || [],
+  })).filter((row) => passesTopicFilter(row.topic, topicFilter));
+  return sortRows(rows, COMPARE_COLUMN, sort);
+}
+
+/**
+ * The Questions the Class filter keeps, each with its Class (null and blank
+ * when it has none or its Class was deleted).
+ * @param {Record<string, QuestionData> | null} questions
+ * @param {Record<string, ClassData> | null} classes
+ * @param {string} classFilter
+ */
+function questionsInClass(questions, classes, classFilter) {
+  return Object.entries(questions || {}).map(([id, data]) => {
     const classData = data.classId ? classes?.[data.classId] : undefined;
     const classId = classData ? /** @type {string} */ (data.classId) : null;
-    return {
-      id,
-      label: deriveQuestionLabel(data),
-      classId,
-      className: classData?.name || '',
-      topic: data.topic || '',
-      slugs: slugsById[id] || [],
-    };
-  }).filter((row) => passesClassFilter(row.classId ? [row.classId] : [], classFilter)
-    && row.topic.toLowerCase().includes(search));
-  return sortRows(rows, COMPARE_COLUMN, sort);
+    return { id, data, classId, className: classData?.name || '' };
+  }).filter(({ classId }) => passesClassFilter(classId ? [classId] : [], classFilter));
+}
+
+/** The Topic filter value that keeps every Question (the dropdown's default). */
+export const ALL_TOPICS = '';
+/** The Topic filter value that keeps only Questions with no topic. Every
+ * topic's own value starts with TOPIC_PREFIX, so a topic can never be
+ * mistaken for this or ALL_TOPICS. */
+export const NO_TOPIC = '(none)';
+const TOPIC_PREFIX = 'topic:';
+
+/**
+ * A topic as it is compared: two topics differing only in capital letters
+ * or surrounding spaces are the same topic. Blank means no topic.
+ * @param {string | undefined} topic
+ */
+function normaliseTopic(topic) {
+  return (topic || '').trim().toLowerCase();
+}
+
+/**
+ * Whether a Question's topic passes the Topic filter.
+ * @param {string} topic
+ * @param {string} filter - ALL_TOPICS, NO_TOPIC or a topic entry's value
+ */
+function passesTopicFilter(topic, filter) {
+  if (filter === ALL_TOPICS) return true;
+  const key = normaliseTopic(topic);
+  if (filter === NO_TOPIC) return key === '';
+  return filter === TOPIC_PREFIX + key;
+}
+
+/**
+ * The Topic dropdown's entries for the Questions the Class filter allows:
+ * All topics, each topic once A-Z (shown with one of its spellings), then
+ * No topic when any of those Questions has none.
+ * @param {{ questions: Record<string, QuestionData> | null,
+ *   classes: Record<string, ClassData> | null, classFilter: string }} input
+ * @returns {{ value: string, label: string }[]}
+ */
+export function listTopicOptions({ questions, classes, classFilter }) {
+  /** @type {Map<string, string>} */
+  const spellings = new Map();
+  let anyWithoutTopic = false;
+  for (const { data } of questionsInClass(questions, classes, classFilter)) {
+    const key = normaliseTopic(data.topic);
+    if (key === '') anyWithoutTopic = true;
+    else if (!spellings.has(key)) spellings.set(key, /** @type {string} */ (data.topic).trim());
+  }
+  const topics = [...spellings].map(([key, label]) => ({ value: TOPIC_PREFIX + key, label }))
+    .sort((a, b) => compareText(a.label, b.label));
+  return [
+    { value: ALL_TOPICS, label: 'All topics' },
+    ...topics,
+    ...(anyWithoutTopic ? [{ value: NO_TOPIC, label: 'No topic' }] : []),
+  ];
+}
+
+/**
+ * The Topic filter to use for a Class filter: the chosen Topic when that
+ * Class's dropdown offers it, otherwise All topics.
+ * @param {{ questions: Record<string, QuestionData> | null,
+ *   classes: Record<string, ClassData> | null, classFilter: string,
+ *   topicFilter: string }} input
+ */
+export function topicFilterFor({ questions, classes, classFilter, topicFilter }) {
+  return isTopicOffered({ questions, classes, classFilter }, topicFilter) ? topicFilter : ALL_TOPICS;
+}
+
+/**
+ * Whether the Topic dropdown for a Class filter offers a Topic filter value.
+ * @param {{ questions: Record<string, QuestionData> | null,
+ *   classes: Record<string, ClassData> | null, classFilter: string }} input
+ * @param {string} topicFilter
+ */
+function isTopicOffered(input, topicFilter) {
+  return listTopicOptions(input).some((option) => option.value === topicFilter);
 }
 
 /** The list's columns, in order, each with its ascending compare. Question
@@ -73,29 +157,37 @@ export const QUESTION_COLUMNS = Object.freeze(Object.keys(COMPARE_COLUMN));
 export const LIST_PREFS_KEY = 'question-list-v1';
 
 /**
- * The Class filter and sort this browser last used on the list. Never
- * throws: storage that is blocked or full just means nothing is remembered.
+ * The Class filter, Topic filter and sort this browser last used on the
+ * list. Never throws: storage that is blocked or full just means nothing is
+ * remembered.
  * @param {import('./storage.js').StorageLike | null} storage - null where
  *   the browser gives no storage at all
  */
 export function createListPrefsStore(storage) {
-  const store = createListChoicesStore(LIST_PREFS_KEY, storage, { sort: DEFAULT_SORT, filters: { class: ALL_CLASSES } });
+  const store = createListChoicesStore(LIST_PREFS_KEY, storage,
+    { sort: DEFAULT_SORT, filters: { class: ALL_CLASSES, topic: ALL_TOPICS } });
   return {
     /**
      * @param {Record<string, ClassData> | null} classes - the Classes that
      *   exist now: a remembered Class that was deleted falls back to All classes
-     * @returns {{ classFilter: string, sort: import('./list-rules.js').Sort }}
+     * @param {Record<string, QuestionData> | null} questions - the Questions
+     *   that exist now: a remembered Topic that the (resolved) Class filter's
+     *   dropdown no longer offers falls back to All topics
+     * @returns {{ classFilter: string, topicFilter: string, sort: import('./list-rules.js').Sort }}
      */
-    load(classes) {
+    load(classes, questions) {
       const { sort, filters } = store.load({
         columns: QUESTION_COLUMNS,
-        filters: { class: (value) => isClassFilterValue(value, classes) },
+        filters: {
+          class: (value) => isClassFilterValue(value, classes),
+          topic: (value, chosen) => isTopicOffered({ questions, classes, classFilter: chosen.class }, value),
+        },
       });
-      return { classFilter: filters.class, sort };
+      return { classFilter: filters.class, topicFilter: filters.topic, sort };
     },
-    /** @param {{ classFilter: string, sort: import('./list-rules.js').Sort }} prefs */
-    save({ classFilter, sort }) {
-      store.save({ sort, filters: { class: classFilter } });
+    /** @param {{ classFilter: string, topicFilter: string, sort: import('./list-rules.js').Sort }} prefs */
+    save({ classFilter, topicFilter, sort }) {
+      store.save({ sort, filters: { class: classFilter, topic: topicFilter } });
     },
   };
 }
