@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { main } from '../../page-manager.js';
+import { sortableHeaderHelpers } from '../helpers/sortable-header.js';
 
 vi.mock('../../firebase-config.js', () => ({ db: {} }));
 vi.mock('../../teacher-nav.js', () => ({ renderTeacherNav: vi.fn() }));
@@ -13,9 +14,20 @@ vi.mock('../../page-database-utils.js', () => ({
   getAllSlugs: (...args) => mockGetAllSlugs(...args),
 }));
 
+function rowTitles() {
+  return [...document.querySelectorAll('#pageList tbody tr')].map((tr) => tr.cells[0].textContent);
+}
+
+const { headers, headerState, clickHeader } = sortableHeaderHelpers('#pageList');
+
+function renderPage() {
+  document.body.innerHTML = '<div id="pageList"></div><button id="newPageBtn"></button>';
+}
+
 describe('page-manager', () => {
   beforeEach(() => {
-    document.body.innerHTML = '<div id="pageList"></div><button id="newPageBtn"></button>';
+    renderPage();
+    localStorage.clear();
     mockCreateNewPage.mockClear();
     mockGetAllPages.mockReset().mockResolvedValue(null);
     mockGetAllSlugs.mockReset().mockResolvedValue({});
@@ -46,6 +58,20 @@ describe('page-manager', () => {
       expect(list.querySelectorAll('a[href="/p/syllabus-2026"]')).toHaveLength(1);
     });
 
+    it('draws the URLs cell as new-tab links separated by commas, or a muted placeholder', async () => {
+      mockGetAllPages.mockResolvedValue({ abc: { title: 'A' }, def: { title: 'B' } });
+      mockGetAllSlugs.mockResolvedValue({ syllabus: 'abc', 'syllabus-2026': 'abc' });
+
+      await main();
+
+      const cells = [...document.querySelectorAll('#pageList tbody tr')].map((tr) => tr.cells[1].innerHTML);
+      expect(cells).toEqual([
+        '<a href="/p/syllabus" target="_blank" rel="noopener">/p/syllabus</a>, '
+          + '<a href="/p/syllabus-2026" target="_blank" rel="noopener">/p/syllabus-2026</a>',
+        '<span class="slug-empty">No URL assigned</span>',
+      ]);
+    });
+
     it('shows a placeholder for a page with no assigned slug', async () => {
       mockGetAllPages.mockResolvedValue({ abc: { title: 'Draft' } });
 
@@ -60,6 +86,80 @@ describe('page-manager', () => {
       await main();
 
       expect(document.getElementById('pageList').textContent).toContain('(untitled)');
+    });
+
+    it('heads the table Title, URLs, each a button, opening on Title ascending', async () => {
+      mockGetAllPages.mockResolvedValue({ abc: { title: 'Syllabus' } });
+      await main();
+      expect(headerState()).toEqual([['Title ▲', 'ascending'], ['URLs', null]]);
+      expect(headers().every((th) => th.querySelector('button'))).toBe(true);
+    });
+
+    describe('with several pages', () => {
+      beforeEach(() => {
+        mockGetAllPages.mockResolvedValue({
+          p1: { title: 'Syllabus' },
+          p2: { title: 'bell schedule' },
+          p3: {},
+          p4: { title: 'Rubric' },
+        });
+        mockGetAllSlugs.mockResolvedValue({ 'z-syllabus': 'p1', 'a-rubric': 'p4', 'old-rubric': 'p4' });
+      });
+
+      it('opens on Title A-Z, ignoring case, an untitled Page as "(untitled)"', async () => {
+        await main();
+        expect(rowTitles()).toEqual(['(untitled)', 'bell schedule', 'Rubric', 'Syllabus']);
+      });
+
+      it('clicking a header sorts by it ascending; clicking it again flips the direction', async () => {
+        await main();
+
+        clickHeader('URLs');
+        expect(rowTitles()).toEqual(['(untitled)', 'bell schedule', 'Rubric', 'Syllabus']);
+        expect(headerState()).toEqual([['Title', null], ['URLs ▲', 'ascending']]);
+
+        clickHeader('URLs');
+        expect(rowTitles()).toEqual(['Syllabus', 'Rubric', '(untitled)', 'bell schedule']);
+        expect(headerState()).toEqual([['Title', null], ['URLs ▼', 'descending']]);
+
+        clickHeader('Title');
+        expect(headerState()).toEqual([['Title ▲', 'ascending'], ['URLs', null]]);
+        clickHeader('Title');
+        expect(rowTitles()).toEqual(['Syllabus', 'Rubric', 'bell schedule', '(untitled)']);
+        expect(headerState()).toEqual([['Title ▼', 'descending'], ['URLs', null]]);
+      });
+
+      it('keeps keyboard focus on the clicked header after the table is redrawn', async () => {
+        await main();
+        clickHeader('URLs');
+        expect(document.activeElement?.closest('th')?.textContent).toBe('URLs ▲');
+      });
+
+      it('reopens with the column and direction last chosen in this browser', async () => {
+        await main();
+        clickHeader('URLs');
+        clickHeader('URLs');
+
+        renderPage();
+        await main();
+
+        expect(headerState()).toEqual([['Title', null], ['URLs ▼', 'descending']]);
+        expect(rowTitles()).toEqual(['Syllabus', 'Rubric', '(untitled)', 'bell schedule']);
+      });
+
+      it('still loads and sorts when the browser blocks storage', async () => {
+        const blocked = vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+          throw new DOMException('blocked', 'SecurityError');
+        });
+        try {
+          await main();
+          expect(rowTitles()).toEqual(['(untitled)', 'bell schedule', 'Rubric', 'Syllabus']);
+          clickHeader('Title');
+          expect(rowTitles()).toEqual(['Syllabus', 'Rubric', 'bell schedule', '(untitled)']);
+        } finally {
+          blocked.mockRestore();
+        }
+      });
     });
 
     it('creates a new page and navigates to its editor when New Page is clicked', async () => {

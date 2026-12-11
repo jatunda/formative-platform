@@ -21,20 +21,23 @@
 
 	<p>Questions are reusable multiple-choice items - link to one from a Lesson or Page, or add it to a Practice Set.</p>
 
-	<div style="margin: 20px 0;">
+	<div class="list-controls">
 		<button id="newQuestionBtn" class="schedule-action-btn">New Question</button>
+		<span class="list-filter">
+			<label for="classFilter">Class:</label>
+			<select id="classFilter">
+				<option value="">All classes</option>
+			</select>
+		</span>
+		<span class="list-filter">
+			<label for="topicFilter">Topic:</label>
+			<select id="topicFilter">
+				<option value="">All topics</option>
+			</select>
+		</span>
 	</div>
 
-	<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 20px;">
-		<label for="classFilter">Class:</label>
-		<select id="classFilter">
-			<option value="">All classes</option>
-		</select>
-		<label for="topicFilter">Topic:</label>
-		<input id="topicFilter" type="text" placeholder="Filter by topic...">
-	</div>
-
-	<div id="questionList"></div>
+	<div id="questionList" class="list-table-scroll"></div>
 </body>
 
 </html>

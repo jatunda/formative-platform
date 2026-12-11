@@ -1,6 +1,6 @@
 # 01: Practice Sets as a sortable table
 
-Status: ready-for-agent
+Status: closed
 
 **What to build:** On the Practice Sets page, the New Practice Set button and the Class filter sit on one row, wrapping when narrow, and the Sort dropdown is gone. The list gets a header row (Title | Classes | Questions | URLs). Each header is a button: clicking it sorts by that column ascending, and clicking the sorted column again flips the direction. The sorted column shows ▲ or ▼ and carries `aria-sort`. Each set appears once under every sort. The Questions cell shows just the count, and the Classes cell is blank for a set with no Class. The page opens on Title A–Z and remembers the Class filter, column and direction in this browser, under a new key so anything saved by the old Sort dropdown is ignored. See the spec (`.scratch/sortable-list-tables/spec.md`), user stories 1–20 and 41, and its Implementation Decisions.
 

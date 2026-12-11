@@ -1,6 +1,6 @@
 # Sortable list tables: Practice Sets, Questions and Pages
 
-Status: open (parent of issues 01–04)
+Status: closed (issues 01–04 done)
 
 ## Problem Statement
 

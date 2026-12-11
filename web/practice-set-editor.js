@@ -8,7 +8,7 @@ import { initializeDatabase } from './database-handle.js';
 import { renderTeacherNav } from './teacher-nav.js';
 import { showNotification } from './notification-utils.js';
 import { showConfirm } from './confirm-dialog.js';
-import { withWorkingIndicator } from './ui-components.js';
+import { createNewTabLink, withWorkingIndicator } from './ui-components.js';
 import { showQuestionPicker } from './question-picker.js';
 import { deriveQuestionLabel } from './question-label.js';
 import {
@@ -105,11 +105,7 @@ async function refreshSlugList(practiceSetId, slugListEl) {
   mySlugs.forEach(slug => {
     const li = document.createElement('li');
 
-    const link = document.createElement('a');
-    link.href = `/practice/${slug}`;
-    link.target = '_blank';
-    link.rel = 'noopener';
-    link.textContent = `/practice/${slug}`;
+    const link = createNewTabLink(`/practice/${slug}`);
 
     const renameBtn = document.createElement('button');
     renameBtn.textContent = 'Rename';

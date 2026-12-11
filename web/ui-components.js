@@ -1,6 +1,7 @@
 // UI Component Helper Functions
 
 import { lineIcon } from './line-icons.js';
+import { ASCENDING, compareText, nextSort } from './list-rules.js';
 
 /**
  * The small spinning circle a schedule button shows while its change saves,
@@ -190,7 +191,8 @@ export function appendOption(select, value, label) {
 }
 
 /**
- * Append one <option> per Class to a Class dropdown, A–Z by name, value the
+ * Append one <option> per Class to a Class dropdown, A–Z by name ignoring
+ * capital letters (the lists' Class sort order), value the
  * Class id. Every Class filter (Questions page, Question picker, Practice
  * Sets page) lists Classes in this order.
  * @param {HTMLSelectElement} select
@@ -198,8 +200,88 @@ export function appendOption(select, value, label) {
  */
 export function appendClassOptions(select, classes) {
   Object.entries(classes || {})
-    .sort(([, a], [, b]) => (a.name || '').localeCompare(b.name || ''))
+    .sort(([, a], [, b]) => compareText(a.name || '', b.name || ''))
     .forEach(([classId, classData]) => appendOption(select, classId, classData.name || ''));
+}
+
+/**
+ * A list table's links cell (a row's URLs or Question Links): each link drawn
+ * by `drawLink`, separated by commas, or a muted placeholder when there are
+ * none.
+ * @param {string[]} slugs
+ * @param {string} emptyText - e.g. "No URL assigned"
+ * @param {(slug: string) => HTMLElement} drawLink
+ * @returns {HTMLTableCellElement}
+ */
+export function createLinksCell(slugs, emptyText, drawLink) {
+  const cell = document.createElement('td');
+  if (slugs.length === 0) {
+    cell.appendChild(createElement('span', 'slug-empty', emptyText));
+    return cell;
+  }
+  slugs.forEach((slug, i) => {
+    if (i > 0) cell.appendChild(document.createTextNode(', '));
+    cell.appendChild(drawLink(slug));
+  });
+  return cell;
+}
+
+/**
+ * A link that opens in a new tab and shows its own address.
+ * @param {string} href
+ * @returns {HTMLAnchorElement}
+ */
+export function createNewTabLink(href) {
+  const link = document.createElement('a');
+  link.href = href;
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.textContent = href;
+  return link;
+}
+
+/**
+ * A list table's header row: one button per column, the sorted column marked
+ * with aria-sort and an arrow (▲ ascending, ▼ descending). Clicking a header
+ * calls `onSort` with the next sort (see nextSort); the page owns the sort
+ * and redraws the table, header included, after which the clicked column's
+ * new header button gets focus (found in the nearest ancestor the redraw
+ * kept), so a keyboard user stays on the header.
+ * @param {readonly { key: string, label: string }[]} columns
+ * @param {import('./list-rules.js').Sort} sort
+ * @param {(sort: import('./list-rules.js').Sort) => void} onSort
+ * @returns {HTMLTableSectionElement}
+ */
+export function createSortableHeader(columns, sort, onSort) {
+  const thead = document.createElement('thead');
+  const row = thead.insertRow();
+  for (const { key, label } of columns) {
+    const th = document.createElement('th');
+    th.scope = 'col';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'sortable-header-btn';
+    button.textContent = label;
+    if (key === sort.column) {
+      th.setAttribute('aria-sort', sort.direction);
+      const arrow = document.createElement('span');
+      arrow.setAttribute('aria-hidden', 'true');
+      arrow.textContent = sort.direction === ASCENDING ? ' ▲' : ' ▼';
+      button.appendChild(arrow);
+    }
+    button.dataset.sortKey = key;
+    button.onclick = () => {
+      const ancestors = [];
+      for (let el = thead.parentElement; el; el = el.parentElement) ancestors.push(el);
+      onSort(nextSort(sort, key));
+      const host = ancestors.find((el) => el.isConnected);
+      const buttons = host ? [...host.querySelectorAll('.sortable-header-btn')] : [];
+      buttons.find((b) => b.dataset.sortKey === key)?.focus();
+    };
+    th.appendChild(button);
+    row.appendChild(th);
+  }
+  return thead;
 }
 
 /**

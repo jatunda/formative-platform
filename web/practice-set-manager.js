@@ -13,22 +13,22 @@ import {
 } from './practice-set-database-utils.js';
 import { getClasses } from './database-utils.js';
 import { getAllQuestions } from './question-database-utils.js';
-import { appendClassOptions, appendOption } from './ui-components.js';
+import { appendClassOptions, appendOption, createLinksCell, createNewTabLink, createSortableHeader } from './ui-components.js';
 import { browserLocalStorage } from './storage.js';
-import { listPracticeSets, createListPrefsStore, NO_CLASS, SORTS } from './practice-set-list.js';
-
-/** The Sort dropdown's choices, in the order it offers them. */
-const SORT_LABELS = [[SORTS.NAME, 'Name'], [SORTS.CLASS, 'Class'], [SORTS.NO_URL_FIRST, 'No URL first']];
+import { NO_CLASS } from './list-rules.js';
+import { listPracticeSets, createListPrefsStore, PRACTICE_SET_COLUMNS } from './practice-set-list.js';
 
 /**
  * Draw the list for the current filter and sort from data already read.
  * @param {HTMLElement} listEl
  * @param {{ practiceSets: object | null, slugs: Record<string, string>,
  *   questions: object | null, classes: object | null }} data
- * @param {{ filter: string, sort: string }} view - filter: a Class id,
- *   ALL_CLASSES or NO_CLASS; sort: one of SORTS
+ * @param {{ filter: string, sort: import('./list-rules.js').Sort }} view -
+ *   filter: a Class id, ALL_CLASSES or NO_CLASS
+ * @param {(sort: import('./list-rules.js').Sort) => void} onSort - a header
+ *   was clicked
  */
-function renderPracticeSetList(listEl, { practiceSets, slugs, questions, classes }, { filter, sort }) {
+function renderPracticeSetList(listEl, { practiceSets, slugs, questions, classes }, { filter, sort }, onSort) {
   if (!practiceSets || Object.keys(practiceSets).length === 0) {
     listEl.innerHTML = '<p>No practice sets yet. Click "New Practice Set" to create one.</p>';
     return;
@@ -43,6 +43,8 @@ function renderPracticeSetList(listEl, { practiceSets, slugs, questions, classes
   listEl.innerHTML = '';
   const table = document.createElement('table');
   table.className = 'page-manager-table';
+  table.appendChild(createSortableHeader(PRACTICE_SET_COLUMNS, sort, onSort));
+  const body = table.createTBody();
 
   rows.forEach(({ id: practiceSetId, title, questionCount, classNames, slugs }) => {
     const row = document.createElement('tr');
@@ -57,31 +59,15 @@ function renderPracticeSetList(listEl, { practiceSets, slugs, questions, classes
     classCell.textContent = classNames.join(', ');
 
     const countCell = document.createElement('td');
-    countCell.textContent = `${questionCount} question${questionCount === 1 ? '' : 's'}`;
+    countCell.textContent = String(questionCount);
 
-    const slugsCell = document.createElement('td');
-    if (slugs.length === 0) {
-      const span = document.createElement('span');
-      span.className = 'slug-empty';
-      span.textContent = 'No URL assigned';
-      slugsCell.appendChild(span);
-    } else {
-      slugs.forEach((slug, i) => {
-        if (i > 0) slugsCell.appendChild(document.createTextNode(', '));
-        const link = document.createElement('a');
-        link.href = `/practice/${slug}`;
-        link.target = '_blank';
-        link.rel = 'noopener';
-        link.textContent = `/practice/${slug}`;
-        slugsCell.appendChild(link);
-      });
-    }
+    const slugsCell = createLinksCell(slugs, 'No URL assigned', (slug) => createNewTabLink(`/practice/${slug}`));
 
     row.appendChild(titleCell);
     row.appendChild(classCell);
     row.appendChild(countCell);
     row.appendChild(slugsCell);
-    table.appendChild(row);
+    body.appendChild(row);
   });
 
   listEl.appendChild(table);
@@ -94,7 +80,6 @@ export async function main() {
   const listEl = document.getElementById('practiceSetList');
   const newPracticeSetBtn = document.getElementById('newPracticeSetBtn');
   const classFilter = /** @type {HTMLSelectElement} */ (document.getElementById('classFilter'));
-  const sortSelect = /** @type {HTMLSelectElement} */ (document.getElementById('sortSelect'));
 
   newPracticeSetBtn.onclick = async () => {
     const practiceSetId = await createNewPracticeSet();
@@ -110,21 +95,21 @@ export async function main() {
   appendClassOptions(classFilter, classes);
   appendOption(classFilter, NO_CLASS, 'No class');
 
-  SORT_LABELS.forEach(([value, label]) => appendOption(sortSelect, value, label));
-
   const prefs = createListPrefsStore(browserLocalStorage());
-  const remembered = prefs.load(classes);
-  classFilter.value = remembered.filter;
-  sortSelect.value = remembered.sort;
+  const view = prefs.load(classes);
+  classFilter.value = view.filter;
 
-  const refresh = () => {
-    const view = { filter: classFilter.value, sort: sortSelect.value };
+  const render = () => renderPracticeSetList(listEl, data, view, (sort) => {
+    view.sort = sort;
     prefs.save(view);
-    renderPracticeSetList(listEl, data, view);
+    render();
+  });
+  classFilter.onchange = () => {
+    view.filter = classFilter.value;
+    prefs.save(view);
+    render();
   };
-  classFilter.onchange = refresh;
-  sortSelect.onchange = refresh;
-  renderPracticeSetList(listEl, data, remembered);
+  render();
 }
 
 if (document.getElementById('practiceSetList')) {

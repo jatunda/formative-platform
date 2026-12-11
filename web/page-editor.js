@@ -9,7 +9,7 @@ import { parseDSL, generateDSLFromContent } from './dsl.js';
 import { renderTeacherNav } from './teacher-nav.js';
 import { showNotification } from './notification-utils.js';
 import { showConfirm } from './confirm-dialog.js';
-import { withWorkingIndicator } from './ui-components.js';
+import { createNewTabLink, withWorkingIndicator } from './ui-components.js';
 import { createDslCheatSheetPanel } from './dsl-cheat-sheet.js';
 import { showPageLinkPicker } from './page-link-picker.js';
 import { showQuestionLinkPicker } from './question-link-picker.js';
@@ -70,11 +70,7 @@ async function refreshSlugList(pageId, slugListEl) {
   mySlugs.forEach(slug => {
     const li = document.createElement('li');
 
-    const link = document.createElement('a');
-    link.href = `/p/${slug}`;
-    link.target = '_blank';
-    link.rel = 'noopener';
-    link.textContent = `/p/${slug}`;
+    const link = createNewTabLink(`/p/${slug}`);
 
     const renameBtn = document.createElement('button');
     renameBtn.textContent = 'Rename';
