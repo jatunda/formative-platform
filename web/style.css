@@ -1844,12 +1844,25 @@ ol.lesson-list {
   white-space: nowrap;
 }
 
-/* A filter's label and its dropdown wrap together, never apart. */
+/* A filter's label and its dropdown wrap together, never apart. A dropdown
+   sizes to its longest option, so it may shrink (min-width: 0) to keep the
+   pair within the row: a long Topic or Class name never widens the page. */
 .list-filter {
   display: inline-flex;
   align-items: center;
   gap: var(--spacing-sm);
+  min-width: 0;
   max-width: 100%;
+}
+
+.list-filter label {
+  flex: none;
+  white-space: nowrap;
+}
+
+.list-filter select {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 /* The list under the controls scrolls sideways on its own if its table is
