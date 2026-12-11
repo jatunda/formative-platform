@@ -6,7 +6,7 @@
 import { slugsByEntity } from './slug-index.js';
 import { UNTITLED_PRACTICE_SET_LOWERCASE } from './constants.js';
 import {
-  ALL_CLASSES, ASCENDING, compareBlankLast, compareLinks, compareText, comparesByKey, createListChoicesStore,
+  ALL_CLASSES, ASCENDING, compareBlankLast, compareLinks, compareText, columnKeys, comparesByKey, createListChoicesStore,
   isClassFilterValue, passesClassFilter, sortRows,
 } from './list-rules.js';
 
@@ -120,7 +120,7 @@ export function createListPrefsStore(storage) {
      */
     load(classes) {
       const { sort, filters } = store.load({
-        columns: PRACTICE_SET_COLUMNS.map(({ key }) => key),
+        columns: columnKeys(PRACTICE_SET_COLUMNS),
         filters: { class: (value) => isClassFilterValue(value, classes) },
       });
       return { filter: filters.class, sort };

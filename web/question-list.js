@@ -6,7 +6,7 @@
 import { slugsByEntity } from './slug-index.js';
 import { deriveQuestionLabel } from './question-label.js';
 import {
-  ALL_CLASSES, ASCENDING, compareBlankLast, compareLinks, compareText, comparesByKey, createListChoicesStore, isClassFilterValue,
+  ALL_CLASSES, ASCENDING, compareBlankLast, compareLinks, compareText, columnKeys, comparesByKey, createListChoicesStore, isClassFilterValue,
   passesClassFilter, sortRows,
 } from './list-rules.js';
 
@@ -186,7 +186,7 @@ export function createListPrefsStore(storage) {
      */
     load(classes, questions) {
       const { sort, filters } = store.load({
-        columns: QUESTION_COLUMNS.map(({ key }) => key),
+        columns: columnKeys(QUESTION_COLUMNS),
         filters: {
           class: (value) => isClassFilterValue(value, classes),
           topic: (value, chosen) => isTopicOffered({ questions, classes, classFilter: chosen.class }, value),

@@ -45,6 +45,15 @@ export function comparesByKey(columns) {
 }
 
 /**
+ * Each column's key, in column order (the sorts a list remembers).
+ * @param {readonly { key: string }[]} columns
+ * @returns {string[]}
+ */
+export function columnKeys(columns) {
+  return columns.map(({ key }) => key);
+}
+
+/**
  * Text order for every list and Class dropdown: A-Z, ignoring capital letters.
  * @param {string} a @param {string} b
  */

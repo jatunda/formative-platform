@@ -4,7 +4,7 @@
 
 import { slugsByEntity } from './slug-index.js';
 import { UNTITLED_PAGE_LOWERCASE } from './constants.js';
-import { ASCENDING, compareLinks, compareText, comparesByKey, createListChoicesStore, sortRows } from './list-rules.js';
+import { ASCENDING, compareLinks, compareText, columnKeys, comparesByKey, createListChoicesStore, sortRows } from './list-rules.js';
 
 /**
  * @typedef {{ title?: string }} PageData
@@ -60,7 +60,7 @@ export function createListPrefsStore(storage) {
      *   remembered column or direction falls back to the default on its own
      */
     load() {
-      return { sort: store.load({ columns: PAGE_COLUMNS.map(({ key }) => key), filters: {} }).sort };
+      return { sort: store.load({ columns: columnKeys(PAGE_COLUMNS), filters: {} }).sort };
     },
     /** @param {{ sort: import('./list-rules.js').Sort }} prefs */
     save({ sort }) {
