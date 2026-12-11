@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { main } from '../../practice-set-manager.js';
+import { sortableHeaderHelpers } from '../helpers/sortable-header.js';
 
 vi.mock('../../firebase-config.js', () => ({ db: {} }));
 vi.mock('../../teacher-nav.js', () => ({ renderTeacherNav: vi.fn() }));
@@ -36,20 +37,7 @@ function columnCells(column) {
   return bodyRows().map((tr) => tr.cells[column].textContent);
 }
 
-function headers() {
-  return [...document.querySelectorAll('#practiceSetList thead th')];
-}
-
-/** Each header's label as shown (arrow included) and its aria-sort. */
-function headerState() {
-  return headers().map((th) => [th.textContent, th.getAttribute('aria-sort')]);
-}
-
-/** @param {string} label */
-function clickHeader(label) {
-  const th = headers().find((h) => h.textContent.replace(/[▲▼]/, '').trim() === label);
-  th.querySelector('button').click();
-}
+const { headers, headerState, clickHeader } = sortableHeaderHelpers('#practiceSetList');
 
 /** @param {string} id @param {string} label */
 function choose(id, label) {

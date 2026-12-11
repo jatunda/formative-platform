@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { main } from '../../page-manager.js';
+import { sortableHeaderHelpers } from '../helpers/sortable-header.js';
 
 vi.mock('../../firebase-config.js', () => ({ db: {} }));
 vi.mock('../../teacher-nav.js', () => ({ renderTeacherNav: vi.fn() }));
@@ -17,20 +18,7 @@ function rowTitles() {
   return [...document.querySelectorAll('#pageList tbody tr')].map((tr) => tr.cells[0].textContent);
 }
 
-function headers() {
-  return [...document.querySelectorAll('#pageList thead th')];
-}
-
-/** Each header's label as shown (arrow included) and its aria-sort. */
-function headerState() {
-  return headers().map((th) => [th.textContent, th.getAttribute('aria-sort')]);
-}
-
-/** @param {string} label */
-function clickHeader(label) {
-  const th = headers().find((h) => h.textContent.replace(/[▲▼]/, '').trim() === label);
-  th.querySelector('button').click();
-}
+const { headers, headerState, clickHeader } = sortableHeaderHelpers('#pageList');
 
 function renderPage() {
   document.body.innerHTML = '<div id="pageList"></div><button id="newPageBtn"></button>';
