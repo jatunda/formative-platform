@@ -6,7 +6,7 @@
 import { slugsByEntity } from './slug-index.js';
 import { deriveQuestionLabel } from './question-label.js';
 import {
-  ALL_CLASSES, ASCENDING, compareBlankLast, compareLinks, compareText, createListChoicesStore, isClassFilterValue,
+  ALL_CLASSES, ASCENDING, compareBlankLast, compareLinks, compareText, comparesByKey, createListChoicesStore, isClassFilterValue,
   passesClassFilter, sortRows,
 } from './list-rules.js';
 
@@ -136,22 +136,29 @@ function isTopicOffered(input, topicFilter) {
   return listTopicOptions(input).some((option) => option.value === topicFilter);
 }
 
-/** The list's columns, in order, each with its ascending compare. Question
- * comes first: it breaks every tie.
- * @type {Record<string, import('./list-rules.js').Compare<QuestionRow>>} */
-const COMPARE_COLUMN = {
-  question: (a, b) => compareText(a.label, b.label),
-  class: (a, b) => compareBlankLast(a.classId === null, b.classId === null) || compareText(a.className, b.className),
-  topic: (a, b) => compareBlankLast(a.topic.trim() === '', b.topic.trim() === '')
-    || compareText(a.topic.trim(), b.topic.trim()),
-  links: (a, b) => compareLinks(a.slugs, b.slugs),
-};
+/** The list's columns, in order, as the page's header row offers them, each
+ * with its ascending compare. Question comes first: it breaks every tie.
+ * @type {readonly import('./list-rules.js').Column<QuestionRow>[]} */
+export const QUESTION_COLUMNS = Object.freeze([
+  { key: 'question', label: 'Question', compare: (a, b) => compareText(a.label, b.label) },
+  {
+    key: 'class',
+    label: 'Class',
+    compare: (a, b) => compareBlankLast(a.classId === null, b.classId === null) || compareText(a.className, b.className),
+  },
+  {
+    key: 'topic',
+    label: 'Topic',
+    compare: (a, b) => compareBlankLast(a.topic.trim() === '', b.topic.trim() === '')
+      || compareText(a.topic.trim(), b.topic.trim()),
+  },
+  { key: 'links', label: 'Question Links', compare: (a, b) => compareLinks(a.slugs, b.slugs) },
+]);
+
+const COMPARE_COLUMN = comparesByKey(QUESTION_COLUMNS);
 
 /** @type {import('./list-rules.js').Sort} */
 export const DEFAULT_SORT = Object.freeze({ column: 'class', direction: ASCENDING });
-
-/** The list's columns, as the page's header row offers them. */
-export const QUESTION_COLUMNS = Object.freeze(Object.keys(COMPARE_COLUMN));
 
 /** Where this browser remembers the list's filters and sort. */
 export const LIST_PREFS_KEY = 'question-list-v1';
@@ -177,7 +184,7 @@ export function createListPrefsStore(storage) {
      */
     load(classes, questions) {
       const { sort, filters } = store.load({
-        columns: QUESTION_COLUMNS,
+        columns: QUESTION_COLUMNS.map(({ key }) => key),
         filters: {
           class: (value) => isClassFilterValue(value, classes),
           topic: (value, chosen) => isTopicOffered({ questions, classes, classFilter: chosen.class }, value),

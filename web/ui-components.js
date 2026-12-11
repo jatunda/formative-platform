@@ -247,7 +247,7 @@ export function createNewTabLink(href) {
  * and redraws the table, header included, after which the clicked column's
  * new header button gets focus (found in the nearest ancestor the redraw
  * kept), so a keyboard user stays on the header.
- * @param {{ key: string, label: string }[]} columns
+ * @param {readonly { key: string, label: string }[]} columns
  * @param {import('./list-rules.js').Sort} sort
  * @param {(sort: import('./list-rules.js').Sort) => void} onSort
  * @returns {HTMLTableSectionElement}

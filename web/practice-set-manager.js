@@ -16,15 +16,7 @@ import { getAllQuestions } from './question-database-utils.js';
 import { appendClassOptions, appendOption, createLinksCell, createNewTabLink, createSortableHeader } from './ui-components.js';
 import { browserLocalStorage } from './storage.js';
 import { NO_CLASS } from './list-rules.js';
-import { listPracticeSets, createListPrefsStore } from './practice-set-list.js';
-
-/** The table's columns (see practice-set-list.js's PRACTICE_SET_COLUMNS). */
-const COLUMNS = [
-  { key: 'title', label: 'Title' },
-  { key: 'classes', label: 'Classes' },
-  { key: 'questions', label: 'Questions' },
-  { key: 'urls', label: 'URLs' },
-];
+import { listPracticeSets, createListPrefsStore, PRACTICE_SET_COLUMNS } from './practice-set-list.js';
 
 /**
  * Draw the list for the current filter and sort from data already read.
@@ -51,7 +43,7 @@ function renderPracticeSetList(listEl, { practiceSets, slugs, questions, classes
   listEl.innerHTML = '';
   const table = document.createElement('table');
   table.className = 'page-manager-table';
-  table.appendChild(createSortableHeader(COLUMNS, sort, onSort));
+  table.appendChild(createSortableHeader(PRACTICE_SET_COLUMNS, sort, onSort));
   const body = table.createTBody();
 
   rows.forEach(({ id: practiceSetId, title, questionCount, classNames, slugs }) => {

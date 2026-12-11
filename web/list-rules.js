@@ -27,6 +27,24 @@ export const DESCENDING = 'descending';
  */
 
 /**
+ * A list table's column: its sort key, its header label and its ascending
+ * compare. A list module keeps its columns in one array, so the page's
+ * header row and the list's sort can never disagree on them.
+ * @template Row
+ * @typedef {{ key: string, label: string, compare: Compare<Row> }} Column
+ */
+
+/**
+ * Each column's ascending compare by key, in column order (for sortRows).
+ * @template Row
+ * @param {readonly Column<Row>[]} columns
+ * @returns {Record<string, Compare<Row>>}
+ */
+export function comparesByKey(columns) {
+  return Object.fromEntries(columns.map(({ key, compare }) => [key, compare]));
+}
+
+/**
  * Text order for every list and Class dropdown: A-Z, ignoring capital letters.
  * @param {string} a @param {string} b
  */

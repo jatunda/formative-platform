@@ -4,7 +4,7 @@
 
 import { slugsByEntity } from './slug-index.js';
 import { UNTITLED_PAGE_LOWERCASE } from './constants.js';
-import { ASCENDING, compareLinks, compareText, createListChoicesStore, sortRows } from './list-rules.js';
+import { ASCENDING, compareLinks, compareText, comparesByKey, createListChoicesStore, sortRows } from './list-rules.js';
 
 /**
  * @typedef {{ title?: string }} PageData
@@ -30,19 +30,18 @@ export function listPages({ pages, slugs, sort = DEFAULT_SORT }) {
   return sortRows(rows, COMPARE_COLUMN, sort);
 }
 
-/** The list's columns, in order, each with its ascending compare. Title
- * comes first: it breaks every tie.
- * @type {Record<string, import('./list-rules.js').Compare<PageRow>>} */
-const COMPARE_COLUMN = {
-  title: (a, b) => compareText(a.title, b.title),
-  urls: (a, b) => compareLinks(a.slugs, b.slugs),
-};
+/** The list's columns, in order, as the page's header row offers them, each
+ * with its ascending compare. Title comes first: it breaks every tie.
+ * @type {readonly import('./list-rules.js').Column<PageRow>[]} */
+export const PAGE_COLUMNS = Object.freeze([
+  { key: 'title', label: 'Title', compare: (a, b) => compareText(a.title, b.title) },
+  { key: 'urls', label: 'URLs', compare: (a, b) => compareLinks(a.slugs, b.slugs) },
+]);
+
+const COMPARE_COLUMN = comparesByKey(PAGE_COLUMNS);
 
 /** @type {import('./list-rules.js').Sort} */
 export const DEFAULT_SORT = Object.freeze({ column: 'title', direction: ASCENDING });
-
-/** The list's columns, as the page's header row offers them. */
-export const PAGE_COLUMNS = Object.freeze(Object.keys(COMPARE_COLUMN));
 
 /** Where this browser remembers the list's sort. */
 export const LIST_PREFS_KEY = 'page-list-v1';
@@ -61,7 +60,7 @@ export function createListPrefsStore(storage) {
      *   remembered column or direction falls back to the default on its own
      */
     load() {
-      return { sort: store.load({ columns: PAGE_COLUMNS, filters: {} }).sort };
+      return { sort: store.load({ columns: PAGE_COLUMNS.map(({ key }) => key), filters: {} }).sort };
     },
     /** @param {{ sort: import('./list-rules.js').Sort }} prefs */
     save({ sort }) {

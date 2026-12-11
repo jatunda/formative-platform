@@ -15,15 +15,7 @@ import {
 import { appendClassOptions, appendOption, createElement, createLinksCell, createSortableHeader } from './ui-components.js';
 import { browserLocalStorage } from './storage.js';
 import { NO_CLASS } from './list-rules.js';
-import { listQuestions, listTopicOptions, topicFilterFor, createListPrefsStore } from './question-list.js';
-
-/** The table's columns (see question-list.js's QUESTION_COLUMNS). */
-const COLUMNS = [
-  { key: 'question', label: 'Question' },
-  { key: 'class', label: 'Class' },
-  { key: 'topic', label: 'Topic' },
-  { key: 'links', label: 'Question Links' },
-];
+import { listQuestions, listTopicOptions, topicFilterFor, createListPrefsStore, QUESTION_COLUMNS } from './question-list.js';
 
 /**
  * Draw the list for the current filters and sort from data already read.
@@ -46,7 +38,7 @@ function renderQuestionList(listEl, { questions, slugs, classes }, { classFilter
   listEl.innerHTML = '';
   const table = document.createElement('table');
   table.className = 'page-manager-table';
-  table.appendChild(createSortableHeader(COLUMNS, sort, onSort));
+  table.appendChild(createSortableHeader(QUESTION_COLUMNS, sort, onSort));
   const body = table.createTBody();
 
   rows.forEach(({ id: questionId, label, className, topic, slugs }) => {

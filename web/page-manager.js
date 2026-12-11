@@ -13,13 +13,7 @@ import {
 } from './page-database-utils.js';
 import { createLinksCell, createNewTabLink, createSortableHeader } from './ui-components.js';
 import { browserLocalStorage } from './storage.js';
-import { listPages, createListPrefsStore } from './page-list.js';
-
-/** The table's columns (see page-list.js's PAGE_COLUMNS). */
-const COLUMNS = [
-  { key: 'title', label: 'Title' },
-  { key: 'urls', label: 'URLs' },
-];
+import { listPages, createListPrefsStore, PAGE_COLUMNS } from './page-list.js';
 
 /**
  * Draw the list for the current sort from data already read.
@@ -39,7 +33,7 @@ function renderPageList(listEl, { pages, slugs }, sort, onSort) {
   listEl.innerHTML = '';
   const table = document.createElement('table');
   table.className = 'page-manager-table';
-  table.appendChild(createSortableHeader(COLUMNS, sort, onSort));
+  table.appendChild(createSortableHeader(PAGE_COLUMNS, sort, onSort));
   const body = table.createTBody();
 
   rows.forEach(({ id: pageId, title, slugs }) => {

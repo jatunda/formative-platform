@@ -6,7 +6,7 @@
 import { slugsByEntity } from './slug-index.js';
 import { UNTITLED_PRACTICE_SET_LOWERCASE } from './constants.js';
 import {
-  ALL_CLASSES, ASCENDING, compareBlankLast, compareLinks, compareText, createListChoicesStore,
+  ALL_CLASSES, ASCENDING, compareBlankLast, compareLinks, compareText, comparesByKey, createListChoicesStore,
   isClassFilterValue, passesClassFilter, sortRows,
 } from './list-rules.js';
 
@@ -80,19 +80,22 @@ function compareNameLists(a, b) {
   return a.length - b.length;
 }
 
-/** The list's columns, in order, each with its ascending compare. Title
- * comes first: it breaks every tie.
- * @type {Record<string, import('./list-rules.js').Compare<PracticeSetRow>>} */
-const COMPARE_COLUMN = {
-  title: (a, b) => compareText(a.title, b.title),
-  classes: (a, b) => compareBlankLast(a.classNames.length === 0, b.classNames.length === 0)
-    || compareNameLists(a.classNames, b.classNames),
-  questions: (a, b) => a.questionCount - b.questionCount,
-  urls: (a, b) => compareLinks(a.slugs, b.slugs),
-};
+/** The list's columns, in order, as the page's header row offers them, each
+ * with its ascending compare. Title comes first: it breaks every tie.
+ * @type {readonly import('./list-rules.js').Column<PracticeSetRow>[]} */
+export const PRACTICE_SET_COLUMNS = Object.freeze([
+  { key: 'title', label: 'Title', compare: (a, b) => compareText(a.title, b.title) },
+  {
+    key: 'classes',
+    label: 'Classes',
+    compare: (a, b) => compareBlankLast(a.classNames.length === 0, b.classNames.length === 0)
+      || compareNameLists(a.classNames, b.classNames),
+  },
+  { key: 'questions', label: 'Questions', compare: (a, b) => a.questionCount - b.questionCount },
+  { key: 'urls', label: 'URLs', compare: (a, b) => compareLinks(a.slugs, b.slugs) },
+]);
 
-/** The list's columns, as the page's header row offers them. */
-export const PRACTICE_SET_COLUMNS = Object.freeze(Object.keys(COMPARE_COLUMN));
+const COMPARE_COLUMN = comparesByKey(PRACTICE_SET_COLUMNS);
 
 /** @type {import('./list-rules.js').Sort} */
 export const DEFAULT_SORT = Object.freeze({ column: 'title', direction: ASCENDING });
@@ -117,7 +120,7 @@ export function createListPrefsStore(storage) {
      */
     load(classes) {
       const { sort, filters } = store.load({
-        columns: PRACTICE_SET_COLUMNS,
+        columns: PRACTICE_SET_COLUMNS.map(({ key }) => key),
         filters: { class: (value) => isClassFilterValue(value, classes) },
       });
       return { filter: filters.class, sort };
