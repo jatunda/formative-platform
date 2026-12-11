@@ -149,8 +149,10 @@ export const QUESTION_COLUMNS = Object.freeze([
   {
     key: 'topic',
     label: 'Topic',
-    compare: (a, b) => compareBlankLast(a.topic.trim() === '', b.topic.trim() === '')
-      || compareText(a.topic.trim(), b.topic.trim()),
+    compare: (a, b) => {
+      const [x, y] = [normaliseTopic(a.topic), normaliseTopic(b.topic)];
+      return compareBlankLast(x === '', y === '') || compareText(x, y);
+    },
   },
   { key: 'links', label: 'Question Links', compare: (a, b) => compareLinks(a.slugs, b.slugs) },
 ]);
