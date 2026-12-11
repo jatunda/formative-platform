@@ -4,7 +4,10 @@ import { main } from '../../practice-set-editor.js';
 vi.mock('../../firebase-config.js', () => ({ db: {} }));
 vi.mock('../../teacher-nav.js', () => ({ renderTeacherNav: vi.fn() }));
 vi.mock('../../notification-utils.js', () => ({ showNotification: vi.fn() }));
-vi.mock('../../ui-components.js', () => ({ withWorkingIndicator: (btn, onClick) => onClick }));
+vi.mock('../../ui-components.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  withWorkingIndicator: (btn, onClick) => onClick,
+}));
 
 const mockGetQueryParams = vi.fn(() => ({ practiceSet: 'abc123' }));
 vi.mock('../../editor.js', () => ({

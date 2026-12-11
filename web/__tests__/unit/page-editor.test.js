@@ -38,7 +38,8 @@ vi.mock('../../editor.js', () => ({
   },
 }));
 
-vi.mock('../../ui-components.js', () => ({
+vi.mock('../../ui-components.js', async (importOriginal) => ({
+  ...(await importOriginal()),
   withWorkingIndicator: (btn, onClick) => onClick,
 }));
 
