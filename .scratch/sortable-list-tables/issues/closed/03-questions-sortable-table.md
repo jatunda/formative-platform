@@ -1,6 +1,6 @@
 # 03: Questions as a sortable table, with No class
 
-Status: ready-for-agent
+Status: closed
 Blocked by: 01
 
 **What to build:** On the Questions page, the New Question button, the Class filter and the Topic filter (still a text box until 04) sit on one row, wrapping when narrow. The list gets the shared sortable header from 01: Question | Class | Topic | Question Links, all sortable, opening on Class ascending. Empty Class and Topic cells are blank; a Question tagged with a deleted Class counts as having no Class. The Class filter gains No class. The page reads the database once and re-renders from that data, and it remembers the Class filter, column and direction in this browser. The rules live in a new pure Questions list module; the page only wires it. See the spec (`.scratch/sortable-list-tables/spec.md`), user stories 24–32, 39–41.

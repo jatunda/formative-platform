@@ -1,6 +1,6 @@
 # 04: Questions Topic dropdown
 
-Status: ready-for-agent
+Status: closed
 Blocked by: 03
 
 **What to build:** On the Questions page, the Topic text box becomes a Topic dropdown: All topics, then each topic used by the Questions the Class filter allows, A–Z, then No topic when at least one of those Questions has no topic. Topics that differ only in capital letters or surrounding spaces are one entry (see the Question entry in `CONTEXT.md`), and choosing one shows every Question with any of its spellings. When the Class filter changes and the new list no longer offers the chosen topic (or No topic), the Topic goes back to All topics. The Topic choice is remembered in this browser alongside the Class filter and is checked against the remembered Class on load. Topic values cannot be mistaken for a real topic. See the spec (`.scratch/sortable-list-tables/spec.md`), user stories 33–38.

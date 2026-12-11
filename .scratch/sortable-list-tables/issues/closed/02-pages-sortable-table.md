@@ -1,6 +1,6 @@
 # 02: Pages as a sortable table
 
-Status: ready-for-agent
+Status: closed
 Blocked by: 01
 
 **What to build:** The Pages list gets the shared sortable header from 01: a header row reading Title | URLs, both sortable, with ▲/▼ and `aria-sort` on the sorted column. It opens on Title A–Z instead of stored-id order and remembers the sort column and direction in this browser. The sort rules live in a new pure Pages list module; the page only wires it. See the spec (`.scratch/sortable-list-tables/spec.md`), user stories 21–23 and 41.
