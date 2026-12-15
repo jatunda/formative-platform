@@ -59,8 +59,15 @@ export async function readLessonDay(classId, dayIndex, read) {
  */
 export function lessonDayCopies(storage) {
   const adapter = createStorageAdapter(LESSON_DAYS_KEY, storage, { quiet: true });
-  /** @returns {Record<string, StoredLessonDay>} */
-  const all = () => adapter.load() ?? {};
+  /**
+   * Every stored copy, by Class id: none when what is stored isn't such a
+   * record (a primitive, null or an array left by a bug or another version).
+   * @returns {Record<string, StoredLessonDay>}
+   */
+  const all = () => {
+    const stored = adapter.load();
+    return typeof stored === 'object' && stored !== null && !Array.isArray(stored) ? stored : {};
+  };
   return {
     /**
      * The stored copy of a Class's Lessons for a Day Index, or null if the

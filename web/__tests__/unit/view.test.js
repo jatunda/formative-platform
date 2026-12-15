@@ -135,6 +135,18 @@ describe('the Lesson viewer', () => {
     });
   });
 
+  it.each(['5', '"xy"', 'true', 'null', '[1]'])('shows the Lesson, and stores its copy alone, over stored junk %s', async (junk) => {
+    openAt('?class=csa&day=3');
+    const storage = createFakeStorage({ [LESSON_DAYS_KEY]: junk });
+
+    await initializePage(fakeRead({ schedule: { csa: { 3: ['l1'] } }, content: { l1: lesson('Loops') } }), undefined, storage);
+
+    expect(lessonTitles()).toEqual(['Loops']);
+    expect(JSON.parse(storage.getItem(LESSON_DAYS_KEY))).toEqual({
+      csa: { dayIndex: 3, lessonIds: ['l1'], lessons: { l1: lesson('Loops') } },
+    });
+  });
+
   it('stores nothing for a link with no Class', async () => {
     openAt('?day=3');
     const storage = createFakeStorage();
