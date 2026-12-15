@@ -28,6 +28,13 @@ export function restUrl(segments, hostname) {
 }
 
 /**
+ * A read function: one database path's value, null when nothing is stored
+ * there. Student pages build it from readPath; a teacher page can hand an
+ * SDK-backed one (realtime-store.js's realtimeRead) to the same shared code.
+ * @typedef {(segments: string[]) => Promise<any>} DatabaseRead
+ */
+
+/**
  * Read one database path. Resolves to null when nothing is stored there.
  * @param {string[]} segments
  * @param {{ fetch: typeof globalThis.fetch, hostname: string }} env

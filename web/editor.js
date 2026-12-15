@@ -19,7 +19,7 @@ import {
 import {
 	renderContent
 } from "./content-renderer.js";
-import { lessonStore } from "./lesson-store.js";
+import { lessonStore, realtimeRead } from "./realtime-store.js";
 import { renderTeacherNav } from "./teacher-nav.js";
 import { createDslCheatSheetPanel } from "./dsl-cheat-sheet.js";
 import { mountQuestionEmbeds } from "./question-embed.js";
@@ -66,7 +66,7 @@ export function updatePreview(dslText, previewEl) {
   }
 
   clearTimeout(embedMountTimer);
-  embedMountTimer = setTimeout(() => mountQuestionEmbeds(previewEl), 400);
+  embedMountTimer = setTimeout(() => mountQuestionEmbeds(previewEl, realtimeRead()), 400);
 }
 
 /**

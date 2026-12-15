@@ -1,13 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { mountQuestionEmbeds } from '../../question-embed.js';
 import { QUESTION_NOT_FOUND } from '../../constants.js';
-
-const mockGetAllQuestionSlugs = vi.fn();
-const mockGetQuestionFromDB = vi.fn();
-vi.mock('../../question-database-utils.js', () => ({
-  getAllQuestionSlugs: (...args) => mockGetAllQuestionSlugs(...args),
-  getQuestionFromDB: (...args) => mockGetQuestionFromDB(...args),
-}));
+import { fakeRead, readPaths } from '../helpers/fake-read.js';
 
 const mockRenderQuestionWidget = vi.fn();
 vi.mock('../../question-widget.js', () => ({
@@ -26,59 +20,57 @@ describe('mountQuestionEmbeds', () => {
 
   beforeEach(() => {
     container = document.createElement('div');
-    mockGetAllQuestionSlugs.mockReset();
-    mockGetQuestionFromDB.mockReset();
     mockRenderQuestionWidget.mockReset();
   });
 
-  it('does nothing when there are no placeholders', async () => {
-    await mountQuestionEmbeds(container);
-    expect(mockGetAllQuestionSlugs).not.toHaveBeenCalled();
+  it('reads nothing when there are no placeholders', async () => {
+    const read = fakeRead({});
+    await mountQuestionEmbeds(container, read);
+    expect(read).not.toHaveBeenCalled();
   });
 
   it('mounts a widget into each placeholder for a resolvable slug', async () => {
     container.appendChild(placeholder('loops-1'));
-    mockGetAllQuestionSlugs.mockResolvedValue({ 'loops-1': 'q1' });
     const data = { stem: [], options: [] };
-    mockGetQuestionFromDB.mockResolvedValue(data);
 
-    await mountQuestionEmbeds(container);
+    await mountQuestionEmbeds(container, fakeRead({ questionSlugIndex: { 'loops-1': 'q1' }, questions: { q1: data } }));
 
-    expect(mockGetQuestionFromDB).toHaveBeenCalledWith('q1');
     expect(mockRenderQuestionWidget).toHaveBeenCalledWith(container.querySelector('.question-embed-placeholder'), data);
   });
 
-  it('fetches each distinct slug only once, even with repeated placeholders', async () => {
+  it("reads only each distinct slug's own index entry and Question, even with repeated placeholders", async () => {
     container.appendChild(placeholder('loops-1'));
     container.appendChild(placeholder('loops-1'));
-    mockGetAllQuestionSlugs.mockResolvedValue({ 'loops-1': 'q1' });
-    mockGetQuestionFromDB.mockResolvedValue({ stem: [], options: [] });
+    const read = fakeRead({
+      questionSlugIndex: { 'loops-1': 'q1', 'loops-2': 'q2' },
+      questions: { q1: { stem: [], options: [] }, q2: { stem: [], options: [] } },
+    });
 
-    await mountQuestionEmbeds(container);
+    await mountQuestionEmbeds(container, read);
 
-    expect(mockGetQuestionFromDB).toHaveBeenCalledTimes(1);
+    expect(readPaths(read)).toEqual(['questionSlugIndex/loops-1', 'questions/q1']);
     expect(mockRenderQuestionWidget).toHaveBeenCalledTimes(2);
   });
 
   it('shows a "not found" notice for a slug with no matching question, without throwing', async () => {
     const el = placeholder('missing-slug');
     container.appendChild(el);
-    mockGetAllQuestionSlugs.mockResolvedValue({});
 
-    await mountQuestionEmbeds(container);
+    const read = fakeRead({ questionSlugIndex: {} });
+
+    await mountQuestionEmbeds(container, read);
 
     expect(el.textContent).toBe(QUESTION_NOT_FOUND);
     expect(el.classList.contains('question-embed-not-found')).toBe(true);
     expect(mockRenderQuestionWidget).not.toHaveBeenCalled();
+    expect(readPaths(read)).toEqual(['questionSlugIndex/missing-slug']);
   });
 
   it('shows a "not found" notice when the slug resolves but the question record is gone', async () => {
     const el = placeholder('loops-1');
     container.appendChild(el);
-    mockGetAllQuestionSlugs.mockResolvedValue({ 'loops-1': 'q1' });
-    mockGetQuestionFromDB.mockResolvedValue(null);
 
-    await mountQuestionEmbeds(container);
+    await mountQuestionEmbeds(container, fakeRead({ questionSlugIndex: { 'loops-1': 'q1' }, questions: {} }));
 
     expect(el.textContent).toBe(QUESTION_NOT_FOUND);
   });
@@ -86,22 +78,24 @@ describe('mountQuestionEmbeds', () => {
   it('mounts multiple different placeholders independently', async () => {
     container.appendChild(placeholder('loops-1'));
     container.appendChild(placeholder('loops-2'));
-    mockGetAllQuestionSlugs.mockResolvedValue({ 'loops-1': 'q1', 'loops-2': 'q2' });
-    mockGetQuestionFromDB.mockImplementation(async (id) => ({ stem: [], options: [], id }));
+    const q1 = { stem: [], options: [], id: 'q1' };
+    const q2 = { stem: [], options: [], id: 'q2' };
 
-    await mountQuestionEmbeds(container);
+    await mountQuestionEmbeds(container, fakeRead({
+      questionSlugIndex: { 'loops-1': 'q1', 'loops-2': 'q2' },
+      questions: { q1, q2 },
+    }));
 
-    expect(mockRenderQuestionWidget).toHaveBeenCalledTimes(2);
+    expect(mockRenderQuestionWidget.mock.calls.map(([, data]) => data)).toEqual([q1, q2]);
   });
 
   it('destroys widgets from a previous mount before mounting new ones into the same container', async () => {
     const firstDestroy = vi.fn();
     mockRenderQuestionWidget.mockReturnValueOnce({ destroy: firstDestroy });
-    mockGetAllQuestionSlugs.mockResolvedValue({ 'loops-1': 'q1' });
-    mockGetQuestionFromDB.mockResolvedValue({ stem: [], options: [] });
+    const read = fakeRead({ questionSlugIndex: { 'loops-1': 'q1' }, questions: { q1: { stem: [], options: [] } } });
 
     container.appendChild(placeholder('loops-1'));
-    await mountQuestionEmbeds(container);
+    await mountQuestionEmbeds(container, read);
     expect(firstDestroy).not.toHaveBeenCalled();
 
     // Simulates the editor's updatePreview wiping and re-rendering the same
@@ -110,7 +104,7 @@ describe('mountQuestionEmbeds', () => {
     mockRenderQuestionWidget.mockReturnValueOnce({ destroy: secondDestroy });
     container.innerHTML = '';
     container.appendChild(placeholder('loops-1'));
-    await mountQuestionEmbeds(container);
+    await mountQuestionEmbeds(container, read);
 
     expect(firstDestroy).toHaveBeenCalledTimes(1);
     expect(secondDestroy).not.toHaveBeenCalled();

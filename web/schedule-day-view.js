@@ -27,7 +27,7 @@ import {
   addLessonToSchedule,
   moveLessonBetweenDays
 } from './database-utils.js';
-import { lessonStore } from './lesson-store.js';
+import { lessonStore } from './realtime-store.js';
 
 // Lesson titles are keyed by Lesson id, which is global (not per-Class),
 // so a single cache here is correct even when multiple Classes are rendered

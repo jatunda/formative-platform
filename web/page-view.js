@@ -6,6 +6,7 @@ import {
   getPageFromDB
 } from './page-database-utils.js';
 import { mountQuestionEmbeds } from './question-embed.js';
+import { realtimeRead } from './realtime-store.js';
 import { PAGE_NOT_FOUND } from './constants.js';
 
 /**
@@ -40,7 +41,7 @@ export async function initializePage() {
 
   const data = await getPageFromDB(pageId);
   renderContent(data, contentEl);
-  await mountQuestionEmbeds(contentEl);
+  await mountQuestionEmbeds(contentEl, realtimeRead());
 }
 
 if (document.getElementById('content')) {

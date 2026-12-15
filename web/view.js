@@ -2,7 +2,7 @@
 import { ref, get } from "https://www.gstatic.com/firebasejs/10.4.0/firebase-database.js";
 import { db } from './firebase-config.js';
 import { initializeDatabase } from './database-handle.js';
-import { lessonStore } from './lesson-store.js';
+import { lessonStore, realtimeRead } from './realtime-store.js';
 import { getTodayDayIndex } from './date-utils.js';
 import { localDateString, monthNameDayLabel } from './business-days.js';
 import { renderMultipleContent } from './content-renderer.js';
@@ -70,7 +70,7 @@ export async function loadContent(classId, dayIndex, contentEl) {
   const pageCache = await fetchPages(pageIds);
   const contentData = pageIds.map(pageId => pageCache[pageId]).filter(data => data);
   renderMultipleContent(contentData, contentEl);
-  await mountQuestionEmbeds(contentEl);
+  await mountQuestionEmbeds(contentEl, realtimeRead());
 }
 
 /**

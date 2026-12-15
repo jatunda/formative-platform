@@ -66,7 +66,7 @@ describe('initializePage', () => {
     expect(mockResolveSlugToPageId).toHaveBeenCalledWith('syllabus');
     expect(mockGetPageFromDB).toHaveBeenCalledWith('abc123');
     expect(document.getElementById('content').textContent).toBe('rendered:Syllabus');
-    expect(mockMountQuestionEmbeds).toHaveBeenCalledWith(document.getElementById('content'));
+    expect(mockMountQuestionEmbeds).toHaveBeenCalledWith(document.getElementById('content'), expect.any(Function));
   });
 
   it('shows Page not found when the slug does not resolve', async () => {
