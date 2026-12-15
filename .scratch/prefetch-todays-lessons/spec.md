@@ -1,6 +1,6 @@
 # Prefetch today's Lessons on the student landing page
 
-Status: open (parent of issues 01–04)
+Status: closed (issues 01–04 done)
 
 ## Problem Statement
 

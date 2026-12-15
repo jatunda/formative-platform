@@ -1,6 +1,6 @@
 # 04: Page viewer reads over REST
 
-Status: ready-for-agent
+Status: closed
 Blocked by: 02
 
 **What to build:** A student opening a standalone Page by its Slug gets it without the Firebase SDK. The Page viewer resolves the Slug and reads the Page through the REST read function, then mounts embedded Questions through the same function. "Page not found" appears for a missing Slug, a Slug with no Page, and a URL with no Slug, as today. The import-graph guard adds the Page viewer. (Blocked by 02 only because both edit the guard test file.)

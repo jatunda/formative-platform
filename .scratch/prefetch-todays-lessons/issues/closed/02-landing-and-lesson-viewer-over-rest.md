@@ -1,6 +1,6 @@
 # 02: Landing page and Lesson viewer read over REST
 
-Status: ready-for-agent
+Status: closed
 Blocked by: 01
 
 **What to build:** The student landing page and the Lesson viewer load without the Firebase SDK, reading through the REST reader the Practice Set view already uses (local dev still reads from the emulator). Students see exactly what they see today, sooner:

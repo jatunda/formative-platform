@@ -1,6 +1,6 @@
 # 03: Prefetch today's Lessons and show them instantly
 
-Status: ready-for-agent
+Status: closed
 Blocked by: 02
 
 **What to build:** A student taps a Class on the landing page and its Lessons appear straight away, with no loading skeleton.

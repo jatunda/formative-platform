@@ -1,6 +1,6 @@
 # 01: Shared modules stop pulling in the Firebase SDK
 
-Status: ready-for-agent
+Status: closed
 
 **What to build:** A prefactor that makes the REST switch easy. Nothing changes for students or the teacher. Today a student page that imports the Lesson store, the Question embed loader or the Day Index helper drags in the Firebase SDK through them. After this ticket:
 
