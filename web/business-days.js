@@ -134,10 +134,11 @@ export function doNowsHeading(today) {
  * less the Class's Date Offset (a positive offset moves the start later, so
  * today sits earlier in the Schedule). A weekend counts as the Friday before.
  * @param {Date} today
- * @param {number} dateOffset - The Class's Date Offset, in business days
+ * @param {unknown} dateOffset - The Class's Date Offset, in business days,
+ *   as stored: a missing or non-numeric one counts as 0
  * @param {string} [classStartDate=DEFAULT_CLASS_START_DATE] - YYYY-MM-DD
  * @returns {number}
  */
 export function todayDayIndex(today, dateOffset, classStartDate = DEFAULT_CLASS_START_DATE) {
-  return getBusinessDaysBetween(classStartDate, today) - dateOffset;
+  return getBusinessDaysBetween(classStartDate, today) - (Number(dateOffset) || 0);
 }

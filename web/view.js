@@ -41,7 +41,7 @@ async function resolveDayIndex(classId, dayFromUrl, read, today) {
     return { dayIndex: parseInt(dayFromUrl), isToday: false };
   }
   const dateOffset = await read(["classes", String(classId), "dateOffset"]);
-  return { dayIndex: todayDayIndex(today, Number(dateOffset) || 0), isToday: true };
+  return { dayIndex: todayDayIndex(today, dateOffset), isToday: true };
 }
 
 /**

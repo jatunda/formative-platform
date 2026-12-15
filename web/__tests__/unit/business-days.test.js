@@ -75,6 +75,13 @@ describe('todayDayIndex', () => {
     expect(todayDayIndex(nov(11), -3, START)).toBe(5);
   });
 
+  it('takes a Date Offset as stored, counting a missing or non-numeric one as 0', () => {
+    expect(todayDayIndex(nov(11), '2', START)).toBe(0);
+    expect(todayDayIndex(nov(11), null, START)).toBe(2);
+    expect(todayDayIndex(nov(11), undefined, START)).toBe(2);
+    expect(todayDayIndex(nov(11), 'soon', START)).toBe(2);
+  });
+
   it('counts from the default Class start date when given none', () => {
     // Mon 8/19/2024 is Day 0, so Tue 8/27/2024 is Day 6.
     expect(todayDayIndex(new Date(2024, 7, 27), 0)).toBe(6);

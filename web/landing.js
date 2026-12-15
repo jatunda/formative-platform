@@ -26,7 +26,7 @@ export async function getClassesWithTodaySchedule(read, today) {
     .map(([classId, data]) => ({
       classId,
       name: data.name,
-      dayIndex: todayDayIndex(today, Number(data.dateOffset) || 0),
+      dayIndex: todayDayIndex(today, data.dateOffset),
     }));
 
   // Read all of today's Schedules at once
