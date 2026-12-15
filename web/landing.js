@@ -88,24 +88,26 @@ async function loadAndRenderClasses(container, read, today) {
 
 /**
  * Read the Lessons of every Class with Lessons today, in parallel, and store
- * them in place of whatever copies were stored before. A failure is only
- * logged: the student never asked for this, and the Lesson viewer reads for
- * itself when there's no stored copy.
+ * the ones that were read in place of whatever copies were stored before. A
+ * Class whose read fails is only logged, and gets no stored copy: the student
+ * never asked for this, and the Lesson viewer reads for itself when there's
+ * no stored copy.
  * @param {Array<{classId: string, dayIndex: number, schedule: string[]}>} classes
  * @param {import('./database-rest.js').DatabaseRead} read
  * @param {import('./storage.js').StorageLike | null} storage
  */
 async function prefetchLessonDays(classes, read, storage) {
-  try {
-    const copies = await Promise.all(
-      classes
-        .filter(({ schedule }) => Array.isArray(schedule) && schedule.length > 0)
-        .map(async ({ classId, dayIndex, schedule }) => [classId, { dayIndex, ...(await readLessons(schedule, read)) }])
-    );
-    lessonDayCopies(storage).replaceAll(Object.fromEntries(copies));
-  } catch (error) {
-    console.error("Error prefetching today's Lessons:", error);
+  const results = await Promise.allSettled(
+    classes
+      .filter(({ schedule }) => Array.isArray(schedule) && schedule.length > 0)
+      .map(async ({ classId, dayIndex, schedule }) => [classId, { dayIndex, ...(await readLessons(schedule, read)) }])
+  );
+  const copies = [];
+  for (const result of results) {
+    if (result.status === 'fulfilled') copies.push(result.value);
+    else console.error("Error prefetching today's Lessons:", result.reason);
   }
+  lessonDayCopies(storage).replaceAll(Object.fromEntries(copies));
 }
 
 /**

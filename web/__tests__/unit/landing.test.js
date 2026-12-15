@@ -158,7 +158,22 @@ describe('landing', () => {
           'CS E - nothing today',
         ]);
         expect(classList().querySelector('h3')).toBeNull();
-        expect(storage.getItem(LESSON_DAYS_KEY)).toBeNull();
+        expect(stored(storage)).toEqual({});
+        expect(error).toHaveBeenCalled();
+      });
+
+      it("still stores the other Classes when one Class's Lessons fail to read", async () => {
+        const { error } = expectConsoleErrors();
+        const storage = createFakeStorage();
+        const { read, fail } = heldRead(TODAY, ([tree, id]) => tree === 'content' && id === 'l2');
+
+        const { prefetched } = await loadWithErrorHandling(read, WEDNESDAY_OF_WEEK_ONE, storage);
+        fail(new Error('network down'));
+        await prefetched;
+
+        expect(stored(storage)).toEqual({
+          csa: { dayIndex: 2, lessonIds: ['l1'], lessons: { l1: { title: 'Loops' } } },
+        });
         expect(error).toHaveBeenCalled();
       });
 
