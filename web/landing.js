@@ -2,7 +2,7 @@
 // The student landing page. It reads over REST, not the Firebase SDK
 // (docs/adr/0015): it reads once on load, so the SDK download and its live
 // connection would be pure overhead.
-import { restRead } from './database-rest.js';
+import { pageRead } from './database-rest.js';
 import { doNowsHeading, todayDayIndex } from './business-days.js';
 import { lessonDayCopies, readLessons } from './lesson-days.js';
 import { browserLocalStorage } from './storage.js';
@@ -158,5 +158,5 @@ export async function loadWithErrorHandling(read, today = new Date(), storage = 
 // triggers real database reads or DOM side effects on its own.
 if (document.getElementById("class-list")) {
   renderDoNowsHeading(document.getElementById("do-nows-heading"));
-  loadWithErrorHandling(restRead({ fetch, hostname: window.location.hostname }));
+  loadWithErrorHandling(pageRead());
 }

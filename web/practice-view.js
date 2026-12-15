@@ -5,7 +5,7 @@
 // Per-Question state is kept as Saved Progress in browser storage
 // (saved-progress.js), never in the database (docs/adr/0012); the Frontier
 // is derived from it on demand.
-import { restRead } from './database-rest.js';
+import { pageRead } from './database-rest.js';
 import { renderQuestionWidget } from './question-widget.js';
 import { PRACTICE_SET_NOT_FOUND } from './constants.js';
 import {
@@ -433,7 +433,7 @@ export async function initializePage() {
   const contentEl = document.getElementById('content');
   // REST reads, not the Firebase SDK: delivery only reads once, so it skips
   // the SDK download and the live connection.
-  const read = restRead({ fetch, hostname: window.location.hostname });
+  const read = pageRead();
 
   const { questionContainer } = drawFrame(contentEl);
   const pulseTimer = setTimeout(() => {

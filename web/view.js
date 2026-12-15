@@ -2,7 +2,7 @@
 // The Lesson viewer. It reads over REST, not the Firebase SDK
 // (docs/adr/0015): it reads once on load, so the SDK download and its live
 // connection would be pure overhead.
-import { restRead } from './database-rest.js';
+import { pageRead } from './database-rest.js';
 import { lessonDayCopies, readLessonDay } from './lesson-days.js';
 import { browserLocalStorage } from './storage.js';
 import { localDateString, monthNameDayLabel, todayDayIndex } from './business-days.js';
@@ -180,5 +180,5 @@ async function recheckStoredCopy(contentEl, classId, { dayIndex, shown, mounted 
 // triggers real database reads or DOM side effects on its own.
 if (document.getElementById("content")) {
   renderTodayDate(/** @type {HTMLTimeElement} */ (document.getElementById("today-date")));
-  initializePage(restRead({ fetch, hostname: window.location.hostname }));
+  initializePage(pageRead());
 }

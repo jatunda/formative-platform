@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from 'vitest';
-import { restUrl, readPath, readOnlyStore, restRead } from '../../database-rest.js';
+import { describe, it, expect, vi, onTestFinished } from 'vitest';
+import { restUrl, readPath, readOnlyStore, restRead, pageRead } from '../../database-rest.js';
 import { fakeRead } from '../helpers/fake-read.js';
 
 describe('restUrl', () => {
@@ -52,6 +52,18 @@ describe('restRead', () => {
     const read = restRead({ fetch, hostname: 'localhost' });
 
     expect(await read(['questionSlugIndex', 'loops-1'])).toBe('q1');
+    expect(fetch).toHaveBeenCalledWith('http://localhost:9000/questionSlugIndex/loops-1.json?ns=formative-platform-default-rtdb');
+  });
+});
+
+describe('pageRead', () => {
+  it("is restRead with this page's own fetch and hostname", async () => {
+    const fetch = vi.fn(async () => ({ ok: true, json: async () => 'q1' }));
+    vi.stubGlobal('fetch', fetch);
+    onTestFinished(() => vi.unstubAllGlobals());
+
+    expect(await pageRead()(['questionSlugIndex', 'loops-1'])).toBe('q1');
+    // jsdom serves the test page from localhost, so the read goes to the emulator.
     expect(fetch).toHaveBeenCalledWith('http://localhost:9000/questionSlugIndex/loops-1.json?ns=formative-platform-default-rtdb');
   });
 });

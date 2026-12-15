@@ -72,3 +72,13 @@ export function readOnlyStore(read) {
     update: () => Promise.reject(new Error("This page's database access is read-only")),
   };
 }
+
+/**
+ * This page's read function: restRead with the browser's fetch and the
+ * page's hostname. A function, not a constant, so merely importing this
+ * module never touches `window`.
+ * @returns {DatabaseRead}
+ */
+export function pageRead() {
+  return restRead({ fetch, hostname: window.location.hostname });
+}
