@@ -4,7 +4,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { fakeRead, readPaths } from '../helpers/fake-read.js';
 import { getSlugFromPath, initializePage } from '../../page-view.js';
-import { PAGE_NOT_FOUND, QUESTION_NOT_FOUND } from '../../constants.js';
+import { CONTENT_NOT_FOUND, PAGE_NOT_FOUND, QUESTION_NOT_FOUND } from '../../constants.js';
 
 const QUESTION = {
   stem: [{ type: 'text', value: 'What is 2 + 2?' }],
@@ -79,13 +79,22 @@ describe('the Page viewer', () => {
     expect(content().querySelector('.question-embed-not-found')?.textContent).toBe(QUESTION_NOT_FOUND);
   });
 
-  it('shows Page not found for a Slug that points at no Page', async () => {
+  it('shows Page not found for an unknown Slug', async () => {
     window.history.pushState(null, '', '/p/missing');
     const read = fakeRead({ slugIndex: { syllabus: 'abc123' }, pages: { abc123: page('Syllabus') } });
 
     await initializePage(read);
 
     expect(content().textContent).toBe(PAGE_NOT_FOUND);
+  });
+
+  it('shows Content not found for a known Slug whose Page is missing', async () => {
+    window.history.pushState(null, '', '/p/syllabus');
+    const read = fakeRead({ slugIndex: { syllabus: 'abc123' }, pages: {} });
+
+    await initializePage(read);
+
+    expect(content().textContent).toBe(CONTENT_NOT_FOUND);
   });
 
   it('shows Page not found for a URL with no Slug, without reading the database', async () => {
