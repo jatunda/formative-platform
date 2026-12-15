@@ -15,6 +15,7 @@ const STUDENT_PAGE_ENTRIES = [
   'practice-view.js', // Practice Set view
   'landing.js', // landing page
   'view.js', // Lesson viewer
+  'page-view.js', // Page viewer
 ];
 
 /** Shared modules the student pages load or are about to (see the prefetch spec). */
