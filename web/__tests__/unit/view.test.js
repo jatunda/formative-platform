@@ -122,6 +122,19 @@ describe('the Lesson viewer', () => {
     });
   });
 
+  it("replaces yesterday's stored copy with the day a landing link loaded", async () => {
+    openAt('?class=csa&day=2');
+    const storage = createFakeStorage({
+      [LESSON_DAYS_KEY]: JSON.stringify({ csa: { dayIndex: 1, lessonIds: ['old'], lessons: { old: lesson('Old') } } }),
+    });
+
+    await initializePage(fakeRead({ schedule: { csa: { 2: ['l1'] } }, content: { l1: lesson('Loops') } }), undefined, storage);
+
+    expect(JSON.parse(storage.getItem(LESSON_DAYS_KEY))).toEqual({
+      csa: { dayIndex: 2, lessonIds: ['l1'], lessons: { l1: lesson('Loops') } },
+    });
+  });
+
   it('stores nothing for a link with no Class', async () => {
     openAt('?day=3');
     const storage = createFakeStorage();
@@ -313,9 +326,9 @@ describe('the Lesson viewer', () => {
       expect(content().querySelector('.lesson-title')).toBe(drawn);
     });
 
-    it("ignores a stored copy of another Day Index, and keeps it in place of the linked day's", async () => {
-      openAt('?class=csa&day=3');
-      const { read, release } = heldReRead({ ...TODAY, schedule: { csa: { 3: ['l3'] } } });
+    it("ignores the stored copy on a link to an older day, and keeps it in place of the older day's", async () => {
+      openAt('?class=csa&day=1');
+      const { read, release } = heldReRead({ ...TODAY, schedule: { csa: { 1: ['l3'] } } });
 
       const loading = initializePage(read, WEDNESDAY_OF_WEEK_ONE, storage);
       await vi.waitFor(() => expect(read).toHaveBeenCalled());

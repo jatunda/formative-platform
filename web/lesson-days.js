@@ -75,11 +75,12 @@ export function lessonDayCopies(storage) {
     },
 
     /**
-     * Whether a Class has a stored copy, of any Day Index.
+     * The Day Index of a Class's stored copy, or undefined if it has none.
      * @param {string|null} classId
+     * @returns {number | undefined}
      */
-    holds(classId) {
-      return String(classId) in all();
+    storedDayIndex(classId) {
+      return all()[String(classId)]?.dayIndex;
     },
 
     /**
