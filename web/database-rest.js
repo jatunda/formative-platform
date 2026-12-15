@@ -48,3 +48,27 @@ export async function readPath(segments, { fetch, hostname }) {
   }
   return (await response.json()) ?? null;
 }
+
+/**
+ * A student page's read function: readPath with the page's fetch and
+ * hostname (production, or the emulator in local dev).
+ * @param {{ fetch: typeof globalThis.fetch, hostname: string }} env
+ * @returns {DatabaseRead}
+ */
+export function restRead(env) {
+  return (segments) => readPath(segments, env);
+}
+
+/**
+ * The storage port (realtime-store.js's Store) over a read function, for a
+ * student page reading through shared code like the Lesson store. It never
+ * writes: a read-on-load page has nothing to save (docs/adr/0015).
+ * @param {DatabaseRead} read
+ * @returns {import("./realtime-store.js").Store}
+ */
+export function readOnlyStore(read) {
+  return {
+    read: (path) => read(path.split("/")),
+    update: () => Promise.reject(new Error("This page's database access is read-only")),
+  };
+}
