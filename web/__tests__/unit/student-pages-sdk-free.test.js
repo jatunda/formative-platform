@@ -48,11 +48,27 @@ describe('the import-graph guard', () => {
     expect(sdkImportChain(join(fixtures, 'npm-sdk-page.js'), fixtures)).toEqual(['npm-sdk-page.js', 'firebase/database']);
   });
 
+  it('follows a dynamic import() of a module that imports the SDK', () => {
+    expect(sdkImportChain(join(fixtures, 'dynamic-import-page.js'), fixtures)).toEqual([
+      'dynamic-import-page.js',
+      'reads-database.js',
+      'https://www.gstatic.com/firebasejs/10.4.0/firebase-database.js',
+    ]);
+  });
+
+  it('follows a root-absolute import from the web dir', () => {
+    expect(sdkImportChain(join(fixtures, 'root-import-page.js'), fixtures)).toEqual([
+      'root-import-page.js',
+      'reads-database.js',
+      'https://www.gstatic.com/firebasejs/10.4.0/firebase-database.js',
+    ]);
+  });
+
   it('fails loudly on a module it cannot parse, rather than passing it', () => {
     expect(() => specifiersIn('import {', 'broken.js')).toThrow(/Couldn't parse broken\.js/);
   });
 
-  it('ignores the SDK named in a comment or a string, other URL imports and import cycles', () => {
+  it('ignores the SDK named in a comment or a string, other URL imports, import cycles and a computed import()', () => {
     expect(sdkImportChain(join(fixtures, 'sdk-free-page.js'), fixtures)).toBeNull();
   });
 });
