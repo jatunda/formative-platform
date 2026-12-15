@@ -3,7 +3,7 @@ import {
   getClassDateOffset as getClassDateOffsetFromDB,
   setClassDateOffset as setClassDateOffsetInDB
 } from "./database-utils.js";
-import { addBusinessDays, createLocalDate, getBusinessDaysBetween, shortDateLabel, DEFAULT_CLASS_START_DATE } from "./business-days.js";
+import { addBusinessDays, createLocalDate, shortDateLabel, todayDayIndex, DEFAULT_CLASS_START_DATE } from "./business-days.js";
 
 export { DEFAULT_CLASS_START_DATE };
 
@@ -78,24 +78,14 @@ export function clearDateOffsetCache(classId = null) {
 }
 
 /**
- * Calculate day index for today with offset applied (business days only)
+ * Today's Day Index for a Class, with its Date Offset read from the database
+ * (business-days.js's todayDayIndex does the maths)
  * @param {string} classId - The class ID
  * @param {string} [classStartDate=DEFAULT_CLASS_START_DATE] - The class start date in YYYY-MM-DD format
  * @returns {Promise<number>} The day index for today
  */
 export async function getTodayDayIndex(classId, classStartDate = DEFAULT_CLASS_START_DATE) {
-  const today = new Date();
-  
-  // Calculate business days difference from start date to today
-  const businessDaysDiff = getBusinessDaysBetween(classStartDate, today);
-  
-  // Get the date offset for this class
-  const dateOffset = await getClassDateOffset(classId);
-  
-  // Apply offset: positive offset moves start date forward, so today appears earlier in schedule
-  const effectiveDayIndex = businessDaysDiff - dateOffset;
-  
-  return effectiveDayIndex;
+  return todayDayIndex(new Date(), await getClassDateOffset(classId), classStartDate);
 }
 
 /**
