@@ -6,7 +6,9 @@
 // into this afterward. An embedded Question here has no Frontier/summary
 // chrome around it - it's just question-widget.js's own Attempt/Outcome
 // behavior, nothing persisted (same as everywhere else - see docs/adr/0012).
-import { getAllQuestionSlugs, getQuestionFromDB } from './question-database-utils.js';
+// It reads through the read function its caller hands in (REST on student
+// pages, the SDK in the editor's preview), so it never loads the Firebase
+// SDK itself (docs/adr/0015).
 import { renderQuestionWidget } from './question-widget.js';
 import { QUESTION_NOT_FOUND } from './constants.js';
 
@@ -24,9 +26,10 @@ const widgetsByContainer = new WeakMap();
  * interactive widget for it, fetching all distinct referenced Questions in
  * parallel. Safe to call on a container with no placeholders (no-op).
  * @param {HTMLElement} containerEl
+ * @param {import('./database-rest.js').DatabaseRead} read
  * @returns {Promise<void>}
  */
-export async function mountQuestionEmbeds(containerEl) {
+export async function mountQuestionEmbeds(containerEl, read) {
   const previousWidgets = widgetsByContainer.get(containerEl);
   if (previousWidgets) {
     previousWidgets.forEach((widget) => widget.destroy());
@@ -37,12 +40,12 @@ export async function mountQuestionEmbeds(containerEl) {
   if (placeholders.length === 0) return;
 
   const uniqueSlugs = [...new Set(placeholders.map((el) => el.dataset.questionSlug))];
-  const allSlugs = await getAllQuestionSlugs();
 
+  // Each Slug's own index entry, not the whole Question Slug index.
   const questionDataBySlug = {};
   await Promise.all(uniqueSlugs.map(async (slug) => {
-    const questionId = allSlugs[slug];
-    questionDataBySlug[slug] = questionId ? await getQuestionFromDB(questionId) : null;
+    const questionId = await read(['questionSlugIndex', slug]);
+    questionDataBySlug[slug] = questionId ? await read(['questions', questionId]) : null;
   }));
 
   const widgets = [];

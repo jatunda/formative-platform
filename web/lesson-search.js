@@ -6,7 +6,7 @@
 // - Visual match quality indicators (green=exact, yellow=good, gray=weak)
 // - Results sorted by relevance score
 import { UNTITLED_LESSON } from './constants.js';
-import { lessonStore } from './lesson-store.js';
+import { lessonStore } from './realtime-store.js';
 import { attachSearchListKeys } from './search-list-keys.js';
 
 // Cache for page titles to avoid redundant queries

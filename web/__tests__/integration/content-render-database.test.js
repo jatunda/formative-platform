@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { parseDSL } from '../../dsl.js';
 import { renderContent, renderMultipleContent } from '../../content-renderer.js';
 import { initializeDatabase } from '../../database-handle.js';
-import { lessonStore } from '../../lesson-store.js';
+import { lessonStore } from '../../realtime-store.js';
 import { getScheduleForDay } from '../../database-utils.js';
 
 // Mock Firebase

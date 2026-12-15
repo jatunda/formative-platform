@@ -1,73 +1,40 @@
 // public/landing.js
-import { ref, get } from "https://www.gstatic.com/firebasejs/10.4.0/firebase-database.js";
-import { db } from './firebase-config.js';
-import { initializeDatabase } from './database-handle.js';
-import { getTodayDayIndex, primeDateOffsetCache } from './date-utils.js';
-import { doNowsHeading } from './business-days.js';
+// The student landing page. It reads over REST, not the Firebase SDK
+// (docs/adr/0015): it reads once on load, so the SDK download and its live
+// connection would be pure overhead.
+import { pageRead } from './database-rest.js';
+import { doNowsHeading, todayDayIndex } from './business-days.js';
+import { lessonDayCopies, readLessons } from './lesson-days.js';
+import { browserLocalStorage } from './storage.js';
 import { showErrorState, showSlowConnectionMessage, withConnectionTimeout } from './error-ui-utils.js';
 
-
-initializeDatabase(db);
-
 /**
- * Fetch every Class, each with today's Day Index and that day's Schedule
+ * Read every Class, each with today's Day Index and that day's Schedule
  * (a list of Lesson ids, empty if there's nothing scheduled).
+ * @param {import('./database-rest.js').DatabaseRead} read
+ * @param {Date} today
  * @returns {Promise<Array<{classId: string, name: string, dayIndex: number, schedule: string[]}>>}
  *   Sorted by each Class's displayOrder.
  */
-export async function getClassesWithTodaySchedule() {
-  if (!db) {
-    throw new Error("Database not initialized");
-  }
+export async function getClassesWithTodaySchedule(read, today) {
+  const classes = (await read(["classes"])) || {};
 
-  console.log("Fetching classes from database...");
-  const classesSnap = await get(ref(db, "classes"));
+  // The classes payload already carries each Class's Date Offset, so each
+  // Day Index is worked out here with no further read.
+  const todaysDays = Object.entries(classes)
+    .sort(([, a], [, b]) => (a.displayOrder || 0) - (b.displayOrder || 0))
+    .map(([classId, data]) => ({
+      classId,
+      name: data.name,
+      dayIndex: todayDayIndex(today, data.dateOffset),
+    }));
 
-  if (!classesSnap.exists()) {
-    console.warn("Classes node does not exist in database");
-    return [];
-  }
-
-  const classes = classesSnap.val() || {};
-  console.log("Classes data:", classes);
-
-  if (Object.keys(classes).length === 0) {
-    console.warn("No classes found in database");
-    return [];
-  }
-
-  const classEntries = Object.entries(classes)
-    .sort(([, a], [, b]) => (a.displayOrder || 0) - (b.displayOrder || 0));
-
-  // The classes payload above already carries each Class's dateOffset, so
-  // seed the cache with it before computing day indices - otherwise
-  // getTodayDayIndex would trigger one redundant per-class Firebase read to
-  // re-fetch a value already sitting in memory.
-  primeDateOffsetCache(classes);
-
-  // Calculate today's day index for each class in parallel
-  console.log("Calculating day indices for", classEntries.length, "classes");
-  const dayIndexResults = await Promise.all(classEntries.map(async ([classId]) => {
-    try {
-      const todayDayIndex = await getTodayDayIndex(classId);
-      return { classId, todayDayIndex };
-    } catch (error) {
-      console.error(`Error getting day index for class ${classId}:`, error);
-      return { classId, todayDayIndex: 0 };
-    }
-  }));
-
-  // Batch fetch all of today's schedules at once
-  const scheduleSnaps = await Promise.all(
-    dayIndexResults.map(({ classId, todayDayIndex }) => get(ref(db, `schedule/${classId}/${todayDayIndex}`)))
+  // Read all of today's Schedules at once
+  const schedules = await Promise.all(
+    todaysDays.map(({ classId, dayIndex }) => read(["schedule", classId, String(dayIndex)]))
   );
 
-  return dayIndexResults.map(({ classId, todayDayIndex }, index) => ({
-    classId,
-    name: classes[classId].name,
-    dayIndex: todayDayIndex,
-    schedule: scheduleSnaps[index].val() || []
-  }));
+  return todaysDays.map((day, index) => ({ ...day, schedule: schedules[index] || [] }));
 }
 
 /**
@@ -107,30 +74,49 @@ export function renderDoNowsHeading(heading, today = new Date()) {
 }
 
 /**
- * Fetch and render the class list into the given container, hiding the
- * loading state once data arrives.
- * @param {HTMLElement} container
- * @param {HTMLElement|null} loadingState
+ * Read the Lessons of every Class with Lessons today, in parallel, and store
+ * the ones that were read in place of whatever copies were stored before. A
+ * Class whose read fails is only logged, and gets no stored copy: the student
+ * never asked for this, and the Lesson viewer reads for itself when there's
+ * no stored copy.
+ * @param {Array<{classId: string, dayIndex: number, schedule: string[]}>} classes
+ * @param {import('./database-rest.js').DatabaseRead} read
+ * @param {import('./storage.js').StorageLike | null} storage
  */
-export async function loadAndRenderClasses(container, loadingState) {
-  const classesWithSchedule = await getClassesWithTodaySchedule();
-  if (loadingState) {
-    loadingState.style.display = "none";
+async function prefetchLessonDays(classes, read, storage) {
+  const results = await Promise.allSettled(
+    classes
+      .filter(({ schedule }) => Array.isArray(schedule) && schedule.length > 0)
+      .map(async ({ classId, dayIndex, schedule }) => [classId, { dayIndex, ...(await readLessons(schedule, read)) }])
+  );
+  const copies = [];
+  for (const result of results) {
+    if (result.status === 'fulfilled') copies.push(result.value);
+    else console.error("Error prefetching today's Lessons:", result.reason);
   }
-  renderClassList(container, classesWithSchedule);
+  lessonDayCopies(storage).replaceAll(Object.fromEntries(copies));
 }
 
 /**
  * Load and render the class list, escalating the UI if it's taking unusually
  * long (e.g. a device still negotiating Wi-Fi on wake) rather than leaving
- * the skeleton showing indefinitely with no feedback.
+ * the skeleton showing indefinitely with no feedback. Once the list is on
+ * screen, prefetch today's Lessons into storage for the Lesson viewer.
+ * @param {import('./database-rest.js').DatabaseRead} read
+ * @param {Date} [today=new Date()]
+ * @param {import('./storage.js').StorageLike | null} [storage] - where the
+ *   prefetched copies go: this browser's localStorage unless given
+ * @returns {Promise<{prefetched: Promise<void>}>} settles once the list (or
+ *   the error state) is on screen; `prefetched` settles once the prefetch is
+ *   done.
  */
-export async function loadWithErrorHandling() {
+export async function loadWithErrorHandling(read, today = new Date(), storage = browserLocalStorage()) {
   const container = document.getElementById("class-list");
   const loadingState = document.getElementById("loading-state");
 
+  let classes;
   try {
-    await withConnectionTimeout(loadAndRenderClasses(container, loadingState), {
+    classes = await withConnectionTimeout(getClassesWithTodaySchedule(read, today), {
       onSlow: () => showSlowConnectionMessage(loadingState),
       onTimeout: () => showErrorState({
         container: 'class-list',
@@ -140,6 +126,8 @@ export async function loadWithErrorHandling() {
         withPadding: true
       }),
     });
+    // Replaces the loading state inside the container.
+    renderClassList(container, classes);
   } catch (error) {
     console.error("Error loading classes:", error);
 
@@ -149,13 +137,15 @@ export async function loadWithErrorHandling() {
       title: 'Unable to load lessons',
       withPadding: true
     });
+    return { prefetched: Promise.resolve() };
   }
+  return { prefetched: prefetchLessonDays(classes, read, storage) };
 }
 
 // Only run automatically when actually loaded on a page with a #class-list
 // element (i.e. index.html) - importing this module elsewhere (tests) never
-// triggers real Firebase/DOM side effects on its own.
+// triggers real database reads or DOM side effects on its own.
 if (document.getElementById("class-list")) {
   renderDoNowsHeading(document.getElementById("do-nows-heading"));
-  loadWithErrorHandling();
+  loadWithErrorHandling(pageRead());
 }

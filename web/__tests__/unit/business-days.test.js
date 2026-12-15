@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   addBusinessDays, createLocalDate, doNowsHeading, getBusinessDaysBetween, listedBusinessDay,
-  localDateString, monthNameDayLabel, shortDateLabel,
+  localDateString, monthNameDayLabel, shortDateLabel, todayDayIndex,
 } from '../../business-days.js';
 
 describe('localDateString', () => {
@@ -50,5 +50,40 @@ describe('shortDateLabel', () => {
   it('gives the weekday and month/day of the real calendar date, weekends included', () => {
     expect(shortDateLabel(nov(12))).toBe('Thu 11/12');
     expect(shortDateLabel(nov(14))).toBe('Sat 11/14');
+  });
+});
+
+describe('todayDayIndex', () => {
+  // The same dates and Date Offsets as date-utils' getTodayDayIndex tests,
+  // which reads the Date Offset from the database and gives these results.
+  const START = '2026-11-09'; // Mon, Day 0
+
+  it('counts business days since the start with a Date Offset of 0', () => {
+    expect(todayDayIndex(nov(11), 0, START)).toBe(2);
+  });
+
+  it('counts a weekend as the Friday before it', () => {
+    expect(todayDayIndex(nov(14), 0, START)).toBe(4);
+    expect(todayDayIndex(nov(15), 0, START)).toBe(4);
+  });
+
+  it('subtracts a positive Date Offset', () => {
+    expect(todayDayIndex(nov(11), 2, START)).toBe(0);
+  });
+
+  it('adds back a negative Date Offset', () => {
+    expect(todayDayIndex(nov(11), -3, START)).toBe(5);
+  });
+
+  it('takes a Date Offset as stored, counting a missing or non-numeric one as 0', () => {
+    expect(todayDayIndex(nov(11), '2', START)).toBe(0);
+    expect(todayDayIndex(nov(11), null, START)).toBe(2);
+    expect(todayDayIndex(nov(11), undefined, START)).toBe(2);
+    expect(todayDayIndex(nov(11), 'soon', START)).toBe(2);
+  });
+
+  it('counts from the default Class start date when given none', () => {
+    // Mon 8/19/2024 is Day 0, so Tue 8/27/2024 is Day 6.
+    expect(todayDayIndex(new Date(2024, 7, 27), 0)).toBe(6);
   });
 });

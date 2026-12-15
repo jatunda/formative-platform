@@ -3,23 +3,17 @@
 // delete) goes through here. Lessons are stored under the `content` tree,
 // but that path stays inside this module.
 
+//
+// No Firebase SDK here, so read-only student pages can load it (see
+// docs/adr/0015): the store over the page's Firebase database is
+// realtime-store.js's lessonStore().
+
 import { generateUniqueKey } from "./unique-key.js";
-import { realtimeStore } from "./realtime-store.js";
-import { getDb } from "./database-handle.js";
 import { scheduleDays, scheduleLessonRemovals } from "./schedule-lessons.js";
 
 const LESSONS_PATH = "content";
 const SCHEDULE_PATH = "schedule";
 const CLASSES_PATH = "classes";
-
-/**
- * The Lesson store over the page's database (see database-handle.js). Call it
- * per use rather than once at import time, so it picks up the handle the
- * page initialized.
- */
-export function lessonStore() {
-  return createLessonStore(realtimeStore(getDb()));
-}
 
 /**
  * @param {import("./realtime-store.js").Store} store - The storage the Lesson

@@ -128,3 +128,17 @@ export function monthNameDayLabel(date) {
 export function doNowsHeading(today) {
   return `Do Now - ${monthNameDayLabel(listedBusinessDay(today))}`;
 }
+
+/**
+ * Today's Day Index for a Class: business days since the Class start date,
+ * less the Class's Date Offset (a positive offset moves the start later, so
+ * today sits earlier in the Schedule). A weekend counts as the Friday before.
+ * @param {Date} today
+ * @param {unknown} dateOffset - The Class's Date Offset, in business days,
+ *   as stored: a missing or non-numeric one counts as 0
+ * @param {string} [classStartDate=DEFAULT_CLASS_START_DATE] - YYYY-MM-DD
+ * @returns {number}
+ */
+export function todayDayIndex(today, dateOffset, classStartDate = DEFAULT_CLASS_START_DATE) {
+  return getBusinessDaysBetween(classStartDate, today) - (Number(dateOffset) || 0);
+}

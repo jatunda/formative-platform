@@ -37,7 +37,7 @@ vi.mock('https://www.gstatic.com/firebasejs/10.4.0/firebase-database.js', () => 
 // the real store over the Firebase test double instead of mocking writes.
 let db;
 let lessons;
-vi.mock('../../lesson-store.js', async (importOriginal) => ({
+vi.mock('../../realtime-store.js', async (importOriginal) => ({
   ...(await importOriginal()),
   lessonStore: () => lessons,
 }));

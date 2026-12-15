@@ -7,6 +7,8 @@ import {
   get,
   update
 } from "https://www.gstatic.com/firebasejs/10.4.0/firebase-database.js";
+import { getDb } from "./database-handle.js";
+import { createLessonStore } from "./lesson-store.js";
 
 /**
  * The storage port: `read` resolves a path to its value (null when absent);
@@ -29,4 +31,25 @@ export function realtimeStore(db) {
     },
     update: (updates) => update(ref(db), updates),
   };
+}
+
+/**
+ * The Lesson store over the page's database (see database-handle.js), for
+ * the teacher pages that read and write Lessons. Here rather than in
+ * lesson-store.js so that module stays free of the Firebase SDK. Call it per
+ * use rather than once at import time, so it picks up the handle the page
+ * initialized.
+ */
+export function lessonStore() {
+  return createLessonStore(realtimeStore(getDb()));
+}
+
+/**
+ * A read function over the page's database (see database-handle.js), for a
+ * teacher page handing shared code (question-embed.js) the same shape of
+ * read a student page builds from database-rest.js's readPath.
+ * @returns {import("./database-rest.js").DatabaseRead}
+ */
+export function realtimeRead() {
+  return (segments) => realtimeStore(getDb()).read(segments.join("/"));
 }
