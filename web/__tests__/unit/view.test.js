@@ -3,11 +3,14 @@
 // Question embed loader draw what the student sees.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { expectConsoleErrors } from '../helpers/quiet-console.js';
-import { fakeRead, pendingRead } from '../helpers/fake-read.js';
+import { fakeRead, heldRead, pendingRead } from '../helpers/fake-read.js';
+import { createFakeStorage } from '../helpers/fake-storage.js';
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { resolve, dirname } from 'path';
 import { initializePage, renderTodayDate } from '../../view.js';
+import { loadWithErrorHandling } from '../../landing.js';
+import { LESSON_DAYS_KEY } from '../../lesson-days.js';
 import { CONTENT_NOT_FOUND, NO_CONTENT_FOR_TODAY, QUESTION_NOT_FOUND } from '../../constants.js';
 
 // jsdom's URL isn't Node's, so derive the folder from the file path instead.
@@ -46,6 +49,7 @@ function openAt(query) {
 describe('the Lesson viewer', () => {
   beforeEach(() => {
     document.body.innerHTML = VIEWER;
+    localStorage.clear(); // each load starts with no stored copy unless a test stores one
   });
 
   describe('the header row', () => {
@@ -93,6 +97,25 @@ describe('the Lesson viewer', () => {
 
     expect(lessonTitles()).toEqual(['Warm up', 'Loops']);
     expect(document.getElementById('content-loading')).toBeNull();
+  });
+
+  it("stores what a direct-link load read, as its Class's copy", async () => {
+    openAt('?class=csa&day=3');
+    const storage = createFakeStorage();
+
+    await initializePage(fakeRead({ schedule: { csa: { 3: ['l1'] } }, content: { l1: lesson('Loops') } }), undefined, storage);
+
+    expect(JSON.parse(storage.getItem(LESSON_DAYS_KEY))).toEqual({
+      csa: { dayIndex: 3, lessonIds: ['l1'], lessons: { l1: lesson('Loops') } },
+    });
+  });
+
+  it('loads normally where the browser gives no storage', async () => {
+    openAt('?class=csa&day=3');
+
+    await initializePage(fakeRead({ schedule: { csa: { 3: ['l1'] } }, content: { l1: lesson('Loops') } }), undefined, null);
+
+    expect(lessonTitles()).toEqual(['Loops']);
   });
 
   it('skips a scheduled Lesson that no longer exists', async () => {
@@ -193,6 +216,145 @@ describe('the Lesson viewer', () => {
 
       expect(content().querySelector('h3').textContent).toBe('Unable to load lesson');
       expect(content().textContent).toMatch(/Check your Wi-Fi connection/);
+    });
+  });
+
+  describe("with today's Lessons stored by the landing page", () => {
+    const TODAY = {
+      classes: {
+        csa: { name: 'CS A', displayOrder: 1 },
+        csp: { name: 'CS Principles', displayOrder: 2 },
+      },
+      schedule: { csa: { 2: ['l1', 'l2'] }, csp: { 2: ['l3'] } },
+      content: { l1: lesson('Warm up'), l2: lesson('Loops'), l3: lesson('Lists') },
+    };
+    const LANDING = `
+      <div id="class-list">
+        <div id="loading-state"><p class="loading-text">Loading Do Now...</p></div>
+      </div>`;
+    const stored = (storage) => JSON.parse(storage.getItem(LESSON_DAYS_KEY));
+    /** The viewer's re-read of the day, held until the test releases it. */
+    const heldReRead = (tree) => heldRead(tree, ([path]) => path === 'schedule' || path === 'content');
+
+    let storage;
+    beforeEach(async () => {
+      storage = createFakeStorage();
+      document.body.innerHTML = LANDING;
+      const { prefetched } = await loadWithErrorHandling(fakeRead(TODAY), WEDNESDAY_OF_WEEK_ONE, storage);
+      await prefetched;
+      document.body.innerHTML = VIEWER;
+    });
+
+    it('shows the stored Lessons before its own re-read resolves', async () => {
+      openAt('?class=csa&day=2');
+      const { read, release } = heldReRead(TODAY);
+
+      const loading = initializePage(read, WEDNESDAY_OF_WEEK_ONE, storage);
+      await vi.waitFor(() => expect(lessonTitles()).toEqual(['Warm up', 'Loops']));
+      expect(document.getElementById('content-loading')).toBeNull();
+
+      release();
+      await loading;
+      expect(lessonTitles()).toEqual(['Warm up', 'Loops']);
+    });
+
+    it("redraws a changed Lesson, and updates only this Class's stored copy", async () => {
+      openAt('?class=csa&day=2');
+      const edited = { ...TODAY, content: { ...TODAY.content, l2: lesson('Loops, edited') } };
+
+      await initializePage(fakeRead(edited), WEDNESDAY_OF_WEEK_ONE, storage);
+
+      expect(lessonTitles()).toEqual(['Warm up', 'Loops, edited']);
+      expect(stored(storage).csa).toEqual({
+        dayIndex: 2,
+        lessonIds: ['l1', 'l2'],
+        lessons: { l1: lesson('Warm up'), l2: lesson('Loops, edited') },
+      });
+      expect(stored(storage).csp).toEqual({ dayIndex: 2, lessonIds: ['l3'], lessons: { l3: lesson('Lists') } });
+    });
+
+    it('redraws a changed Lesson list', async () => {
+      openAt('?class=csa&day=2');
+      const reordered = { ...TODAY, schedule: { ...TODAY.schedule, csa: { 2: ['l2', 'l1'] } } };
+
+      await initializePage(fakeRead(reordered), WEDNESDAY_OF_WEEK_ONE, storage);
+
+      expect(lessonTitles()).toEqual(['Loops', 'Warm up']);
+      expect(stored(storage).csa.lessonIds).toEqual(['l2', 'l1']);
+    });
+
+    it('leaves the page untouched when nothing changed', async () => {
+      openAt('?class=csa&day=2');
+      const { read, release } = heldReRead(TODAY);
+
+      const loading = initializePage(read, WEDNESDAY_OF_WEEK_ONE, storage);
+      await vi.waitFor(() => expect(lessonTitles()).toEqual(['Warm up', 'Loops']));
+      const drawn = content().querySelector('.lesson-title');
+      release();
+      await loading;
+
+      expect(content().querySelector('.lesson-title')).toBe(drawn);
+    });
+
+    it('ignores a stored copy of another Day Index', async () => {
+      openAt('?class=csa&day=3');
+      const { read, release } = heldReRead({ ...TODAY, schedule: { csa: { 3: ['l3'] } } });
+
+      const loading = initializePage(read, WEDNESDAY_OF_WEEK_ONE, storage);
+      await vi.waitFor(() => expect(read).toHaveBeenCalled());
+      expect(document.getElementById('content-loading')).not.toBeNull();
+      expect(lessonTitles()).toEqual([]);
+      release();
+      await loading;
+
+      expect(lessonTitles()).toEqual(['Lists']);
+      expect(stored(storage).csa.dayIndex).toBe(3);
+    });
+
+    it('stays on the stored copy, with no slow-connection message, while a re-check is slow', async () => {
+      openAt('?class=csa&day=2');
+      vi.useFakeTimers();
+      try {
+        initializePage(pendingRead().read, WEDNESDAY_OF_WEEK_ONE, storage);
+        await vi.advanceTimersByTimeAsync(15000);
+
+        expect(lessonTitles()).toEqual(['Warm up', 'Loops']);
+        expect(content().querySelector('h3')).toBeNull();
+        expect(content().textContent).not.toContain('Still connecting');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('keeps the stored copy on screen when its re-check fails', async () => {
+      const { error } = expectConsoleErrors();
+      openAt('?class=csp&day=2');
+      const { read, fail } = pendingRead();
+
+      const loading = initializePage(read, WEDNESDAY_OF_WEEK_ONE, storage);
+      fail(new Error('network down'));
+      await loading;
+
+      expect(lessonTitles()).toEqual(['Lists']);
+      expect(content().querySelector('h3')).toBeNull();
+      expect(error).toHaveBeenCalled();
+    });
+
+    it("keeps the stored copy on screen when its embedded Questions can't be read", async () => {
+      expectConsoleErrors();
+      const withEmbed = { ...TODAY, content: { ...TODAY.content, l3: lesson('Lists', 'Try [[q:adding-1]]') } };
+      document.body.innerHTML = LANDING;
+      await (await loadWithErrorHandling(fakeRead(withEmbed), WEDNESDAY_OF_WEEK_ONE, storage)).prefetched;
+      document.body.innerHTML = VIEWER;
+      openAt('?class=csp&day=2');
+      const { read, fail } = pendingRead();
+
+      const loading = initializePage(read, WEDNESDAY_OF_WEEK_ONE, storage);
+      fail(new Error('network down'));
+      await loading;
+
+      expect(lessonTitles()).toEqual(['Lists']);
+      expect(content().querySelector('h3')).toBeNull();
     });
   });
 });

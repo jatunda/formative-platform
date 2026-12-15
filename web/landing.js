@@ -4,6 +4,8 @@
 // connection would be pure overhead.
 import { restRead } from './database-rest.js';
 import { doNowsHeading, todayDayIndex } from './business-days.js';
+import { lessonDayCopies, readLessons } from './lesson-days.js';
+import { browserLocalStorage } from './storage.js';
 import { showErrorState, showSlowConnectionMessage, withConnectionTimeout } from './error-ui-utils.js';
 
 /**
@@ -79,22 +81,53 @@ export function renderDoNowsHeading(heading, today = new Date()) {
  * @param {Date} today
  */
 async function loadAndRenderClasses(container, read, today) {
-  renderClassList(container, await getClassesWithTodaySchedule(read, today));
+  const classes = await getClassesWithTodaySchedule(read, today);
+  renderClassList(container, classes);
+  return classes;
+}
+
+/**
+ * Read the Lessons of every Class with Lessons today, in parallel, and store
+ * them in place of whatever copies were stored before. A failure is only
+ * logged: the student never asked for this, and the Lesson viewer reads for
+ * itself when there's no stored copy.
+ * @param {Array<{classId: string, dayIndex: number, schedule: string[]}>} classes
+ * @param {import('./database-rest.js').DatabaseRead} read
+ * @param {import('./storage.js').StorageLike | null} storage
+ */
+async function prefetchLessonDays(classes, read, storage) {
+  try {
+    const copies = await Promise.all(
+      classes
+        .filter(({ schedule }) => Array.isArray(schedule) && schedule.length > 0)
+        .map(async ({ classId, dayIndex, schedule }) => [classId, { dayIndex, ...(await readLessons(schedule, read)) }])
+    );
+    lessonDayCopies(storage).replaceAll(Object.fromEntries(copies));
+  } catch (error) {
+    console.error("Error prefetching today's Lessons:", error);
+  }
 }
 
 /**
  * Load and render the class list, escalating the UI if it's taking unusually
  * long (e.g. a device still negotiating Wi-Fi on wake) rather than leaving
- * the skeleton showing indefinitely with no feedback.
+ * the skeleton showing indefinitely with no feedback. Once the list is on
+ * screen, prefetch today's Lessons into storage for the Lesson viewer.
  * @param {import('./database-rest.js').DatabaseRead} read
  * @param {Date} [today=new Date()]
+ * @param {import('./storage.js').StorageLike | null} [storage] - where the
+ *   prefetched copies go: this browser's localStorage unless given
+ * @returns {Promise<{prefetched: Promise<void>}>} settles once the list (or
+ *   the error state) is on screen; `prefetched` settles once the prefetch is
+ *   done.
  */
-export async function loadWithErrorHandling(read, today = new Date()) {
+export async function loadWithErrorHandling(read, today = new Date(), storage = browserLocalStorage()) {
   const container = document.getElementById("class-list");
   const loadingState = document.getElementById("loading-state");
 
+  let classes;
   try {
-    await withConnectionTimeout(loadAndRenderClasses(container, read, today), {
+    classes = await withConnectionTimeout(loadAndRenderClasses(container, read, today), {
       onSlow: () => showSlowConnectionMessage(loadingState),
       onTimeout: () => showErrorState({
         container: 'class-list',
@@ -113,7 +146,9 @@ export async function loadWithErrorHandling(read, today = new Date()) {
       title: 'Unable to load lessons',
       withPadding: true
     });
+    return { prefetched: Promise.resolve() };
   }
+  return { prefetched: prefetchLessonDays(classes, read, storage) };
 }
 
 // Only run automatically when actually loaded on a page with a #class-list

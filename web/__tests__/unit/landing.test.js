@@ -1,7 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { expectConsoleErrors } from '../helpers/quiet-console.js';
-import { fakeRead, pendingRead } from '../helpers/fake-read.js';
+import { fakeRead, heldRead, pendingRead } from '../helpers/fake-read.js';
+import { createFakeStorage } from '../helpers/fake-storage.js';
 import { renderClassList, renderDoNowsHeading, loadWithErrorHandling } from '../../landing.js';
+import { LESSON_DAYS_KEY } from '../../lesson-days.js';
 
 // Wednesday of the first week of the default Class start date (Monday
 // 2024-08-19): Day Index 2 for a Class with no Date Offset.
@@ -87,6 +89,90 @@ describe('landing', () => {
 
       expect(classList().querySelector('h3').textContent).toBe('Unable to load lessons');
       expect(classList().textContent).toContain('There was a problem connecting to the server.');
+    });
+
+    describe("prefetching today's Lessons", () => {
+      const TODAY = {
+        classes: {
+          csa: { name: 'CS A', displayOrder: 1 },
+          csp: { name: 'CS Principles', displayOrder: 2, dateOffset: 1 },
+          cse: { name: 'CS E', displayOrder: 3 },
+        },
+        schedule: { csa: { 2: ['l1'] }, csp: { 1: ['l2', 'l3'] }, cse: { 2: [] } },
+        content: { l1: { title: 'Loops' }, l2: { title: 'Warm up' }, l3: { title: 'Lists' } },
+      };
+      const stored = (storage) => JSON.parse(storage.getItem(LESSON_DAYS_KEY));
+
+      it('stores the Lessons of every Class with Lessons today, and none for a Class with nothing today', async () => {
+        const storage = createFakeStorage();
+
+        const { prefetched } = await loadWithErrorHandling(fakeRead(TODAY), WEDNESDAY_OF_WEEK_ONE, storage);
+        await prefetched;
+
+        expect(stored(storage)).toEqual({
+          csa: { dayIndex: 2, lessonIds: ['l1'], lessons: { l1: { title: 'Loops' } } },
+          csp: { dayIndex: 1, lessonIds: ['l2', 'l3'], lessons: { l2: { title: 'Warm up' }, l3: { title: 'Lists' } } },
+        });
+      });
+
+      it("lists the Classes before the prefetch's reads resolve", async () => {
+        const storage = createFakeStorage();
+        const { read, release } = heldRead(TODAY, ([tree]) => tree === 'content');
+
+        const { prefetched } = await loadWithErrorHandling(read, WEDNESDAY_OF_WEEK_ONE, storage);
+
+        expect(shown()).toEqual([
+          'CS A -> view.html?class=csa&day=2',
+          'CS Principles -> view.html?class=csp&day=1',
+          'CS E - nothing today',
+        ]);
+        expect(storage.getItem(LESSON_DAYS_KEY)).toBeNull();
+        release();
+        await prefetched;
+        expect(stored(storage)).toHaveProperty('csa');
+      });
+
+      it('replaces the stored copies of an earlier day', async () => {
+        const storage = createFakeStorage({
+          [LESSON_DAYS_KEY]: JSON.stringify({ old: { dayIndex: 1, lessonIds: ['x'], lessons: { x: { title: 'Old' } } } }),
+        });
+
+        const { prefetched } = await loadWithErrorHandling(fakeRead(TODAY), WEDNESDAY_OF_WEEK_ONE, storage);
+        await prefetched;
+
+        expect(Object.keys(stored(storage)).sort()).toEqual(['csa', 'csp']);
+      });
+
+      it('shows no error when the prefetch fails, and keeps the Class list', async () => {
+        const { error } = expectConsoleErrors();
+        const storage = createFakeStorage();
+        const { read, fail } = heldRead(TODAY, ([tree]) => tree === 'content');
+
+        const { prefetched } = await loadWithErrorHandling(read, WEDNESDAY_OF_WEEK_ONE, storage);
+        fail(new Error('network down'));
+        await prefetched;
+
+        expect(shown()).toEqual([
+          'CS A -> view.html?class=csa&day=2',
+          'CS Principles -> view.html?class=csp&day=1',
+          'CS E - nothing today',
+        ]);
+        expect(classList().querySelector('h3')).toBeNull();
+        expect(storage.getItem(LESSON_DAYS_KEY)).toBeNull();
+        expect(error).toHaveBeenCalled();
+      });
+
+      it('does not prefetch when the Class list fails to load', async () => {
+        expectConsoleErrors();
+        const storage = createFakeStorage();
+        const { read, fail } = pendingRead();
+        const loading = loadWithErrorHandling(read, WEDNESDAY_OF_WEEK_ONE, storage);
+
+        fail(new Error('network down'));
+        await (await loading).prefetched;
+
+        expect(storage.getItem(LESSON_DAYS_KEY)).toBeNull();
+      });
     });
 
     describe('on a slow connection', () => {

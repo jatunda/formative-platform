@@ -34,3 +34,27 @@ export function pendingRead() {
   settled.catch(() => {}); // a read nobody made yet shouldn't warn
   return { read: vi.fn(() => settled), fail };
 }
+
+/**
+ * A fakeRead over `tree` whose reads of the paths `held` picks wait until
+ * the test releases them (or fails them), so a test can look at a page
+ * while part of its load is still in flight.
+ * @param {object} tree
+ * @param {(segments: string[]) => boolean} held
+ * @returns {{ read: import('vitest').Mock & ((segments: string[]) => Promise<any>), release: () => void, fail: (error: Error) => void }}
+ */
+export function heldRead(tree, held) {
+  const answer = fakeRead(tree);
+  let release;
+  let fail;
+  const gate = new Promise((resolve, reject) => {
+    release = resolve;
+    fail = reject;
+  });
+  gate.catch(() => {}); // a held read nobody made yet shouldn't warn
+  const read = vi.fn(async (segments) => {
+    if (held(segments)) await gate;
+    return answer(segments);
+  });
+  return { read, release: () => release(), fail };
+}
