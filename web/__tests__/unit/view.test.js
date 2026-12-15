@@ -5,6 +5,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { expectConsoleErrors } from '../helpers/quiet-console.js';
 import { fakeRead, heldRead, pendingRead } from '../helpers/fake-read.js';
 import { createFakeStorage } from '../helpers/fake-storage.js';
+import { LANDING_MARKUP, QUESTION, WEDNESDAY_OF_WEEK_ONE, lesson } from '../helpers/student-page-fixtures.js';
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { resolve, dirname } from 'path';
@@ -15,23 +16,6 @@ import { CONTENT_NOT_FOUND, NO_CONTENT_FOR_TODAY, QUESTION_NOT_FOUND } from '../
 
 // jsdom's URL isn't Node's, so derive the folder from the file path instead.
 const webDir = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-
-// Wednesday of the first week of the default Class start date (Monday
-// 2024-08-19): Day Index 2 for a Class with no Date Offset.
-const WEDNESDAY_OF_WEEK_ONE = new Date(2024, 7, 21, 9);
-
-const QUESTION = {
-  stem: [{ type: 'text', value: 'What is 2 + 2?' }],
-  options: [
-    { text: '4', correct: true, explanation: 'Yes.', mistakeCategory: null },
-    { text: '5', correct: false, explanation: 'Off by one.', mistakeCategory: 'calculation error' },
-  ],
-};
-
-const lesson = (title, text = 'Read the prompt.') => ({
-  title,
-  blocks: [{ type: 'question', content: [{ type: 'text', value: text }] }],
-});
 
 const VIEWER = `
   <div id="content">
@@ -265,10 +249,6 @@ describe('the Lesson viewer', () => {
       schedule: { csa: { 2: ['l1', 'l2'] }, csp: { 2: ['l3'] } },
       content: { l1: lesson('Warm up'), l2: lesson('Loops'), l3: lesson('Lists') },
     };
-    const LANDING = `
-      <div id="class-list">
-        <div id="loading-state"><p class="loading-text">Loading Do Now...</p></div>
-      </div>`;
     const stored = (storage) => JSON.parse(storage.getItem(LESSON_DAYS_KEY));
     /** The viewer's re-read of the day, held until the test releases it. */
     const heldReRead = (tree) => heldRead(tree, ([path]) => path === 'schedule' || path === 'content');
@@ -276,7 +256,7 @@ describe('the Lesson viewer', () => {
     let storage;
     beforeEach(async () => {
       storage = createFakeStorage();
-      document.body.innerHTML = LANDING;
+      document.body.innerHTML = LANDING_MARKUP;
       const { prefetched } = await loadWithErrorHandling(fakeRead(TODAY), WEDNESDAY_OF_WEEK_ONE, storage);
       await prefetched;
       document.body.innerHTML = VIEWER;
@@ -380,7 +360,7 @@ describe('the Lesson viewer', () => {
     it("keeps the stored copy on screen when its embedded Questions can't be read", async () => {
       expectConsoleErrors();
       const withEmbed = { ...TODAY, content: { ...TODAY.content, l3: lesson('Lists', 'Try [[q:adding-1]]') } };
-      document.body.innerHTML = LANDING;
+      document.body.innerHTML = LANDING_MARKUP;
       await (await loadWithErrorHandling(fakeRead(withEmbed), WEDNESDAY_OF_WEEK_ONE, storage)).prefetched;
       document.body.innerHTML = VIEWER;
       openAt('?class=csp&day=2');
@@ -397,7 +377,7 @@ describe('the Lesson viewer', () => {
     it("still redraws and stores a changed Lesson when the stored copy's embedded Questions can't be read", async () => {
       const { error } = expectConsoleErrors();
       const withEmbed = { ...TODAY, content: { ...TODAY.content, l3: lesson('Lists', 'Try [[q:adding-1]]') } };
-      document.body.innerHTML = LANDING;
+      document.body.innerHTML = LANDING_MARKUP;
       await (await loadWithErrorHandling(fakeRead(withEmbed), WEDNESDAY_OF_WEEK_ONE, storage)).prefetched;
       document.body.innerHTML = VIEWER;
       openAt('?class=csp&day=2');

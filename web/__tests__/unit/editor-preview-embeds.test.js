@@ -6,6 +6,7 @@ import { updatePreview } from '../../editor.js';
 import { initializeDatabase } from '../../database-handle.js';
 import { createMockDatabase } from '../helpers/mock-firebase.js';
 import { QUESTION_NOT_FOUND } from '../../constants.js';
+import { QUESTION } from '../helpers/student-page-fixtures.js';
 
 let db;
 vi.mock('https://www.gstatic.com/firebasejs/10.4.0/firebase-database.js', () => ({
@@ -16,14 +17,6 @@ vi.mock('https://www.gstatic.com/firebasejs/10.4.0/firebase-database.js', () => 
   get: (ref) => db.get(ref),
   update: (_ref, updates) => db.update(updates),
 }));
-
-const QUESTION = {
-  stem: [{ type: 'text', value: 'What is 2 + 2?' }],
-  options: [
-    { text: '4', correct: true, explanation: 'Yes.', mistakeCategory: null },
-    { text: '5', correct: false, explanation: 'Off by one.', mistakeCategory: 'calculation error' },
-  ],
-};
 
 /** Type a Lesson into the editor and let the preview's debounced embed mount run. */
 async function preview(dsl) {

@@ -3,21 +3,9 @@
 // Question embed loader draw what the student sees.
 import { describe, it, expect, beforeEach } from 'vitest';
 import { fakeRead, readPaths } from '../helpers/fake-read.js';
+import { QUESTION, page } from '../helpers/student-page-fixtures.js';
 import { getSlugFromPath, initializePage } from '../../page-view.js';
 import { CONTENT_NOT_FOUND, PAGE_NOT_FOUND, QUESTION_NOT_FOUND } from '../../constants.js';
-
-const QUESTION = {
-  stem: [{ type: 'text', value: 'What is 2 + 2?' }],
-  options: [
-    { text: '4', correct: true, explanation: 'Yes.', mistakeCategory: null },
-    { text: '5', correct: false, explanation: 'Off by one.', mistakeCategory: 'calculation error' },
-  ],
-};
-
-const page = (title, text = 'Bring a pencil.') => ({
-  title,
-  blocks: [{ type: 'question', content: [{ type: 'text', value: text }] }],
-});
 
 const content = () => document.getElementById('content');
 

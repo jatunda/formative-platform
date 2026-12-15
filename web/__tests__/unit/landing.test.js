@@ -2,17 +2,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { expectConsoleErrors } from '../helpers/quiet-console.js';
 import { fakeRead, heldRead, pendingRead } from '../helpers/fake-read.js';
 import { createFakeStorage } from '../helpers/fake-storage.js';
+import { LANDING_MARKUP, WEDNESDAY_OF_WEEK_ONE } from '../helpers/student-page-fixtures.js';
 import { renderClassList, renderDoNowsHeading, loadWithErrorHandling } from '../../landing.js';
 import { LESSON_DAYS_KEY } from '../../lesson-days.js';
-
-// Wednesday of the first week of the default Class start date (Monday
-// 2024-08-19): Day Index 2 for a Class with no Date Offset.
-const WEDNESDAY_OF_WEEK_ONE = new Date(2024, 7, 21, 9);
-
-const LANDING_PAGE = `
-  <div id="class-list">
-    <div id="loading-state"><p class="loading-text">Loading Do Now...</p></div>
-  </div>`;
 
 const classList = () => document.getElementById('class-list');
 const shown = () => [...classList().children]
@@ -22,7 +14,7 @@ const shown = () => [...classList().children]
 describe('landing', () => {
   describe('loadWithErrorHandling', () => {
     beforeEach(() => {
-      document.body.innerHTML = LANDING_PAGE;
+      document.body.innerHTML = LANDING_MARKUP;
     });
 
     it("links each Class with Lessons today, at its own Day Index, in display order", async () => {
