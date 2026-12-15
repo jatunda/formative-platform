@@ -356,5 +356,25 @@ describe('the Lesson viewer', () => {
       expect(lessonTitles()).toEqual(['Lists']);
       expect(content().querySelector('h3')).toBeNull();
     });
+
+    it("still redraws and stores a changed Lesson when the stored copy's embedded Questions can't be read", async () => {
+      const { error } = expectConsoleErrors();
+      const withEmbed = { ...TODAY, content: { ...TODAY.content, l3: lesson('Lists', 'Try [[q:adding-1]]') } };
+      document.body.innerHTML = LANDING;
+      await (await loadWithErrorHandling(fakeRead(withEmbed), WEDNESDAY_OF_WEEK_ONE, storage)).prefetched;
+      document.body.innerHTML = VIEWER;
+      openAt('?class=csp&day=2');
+      const edited = { ...TODAY, content: { ...TODAY.content, l3: lesson('Lists, edited') } };
+      const { read, fail } = heldRead(edited, ([path]) => path === 'questionSlugIndex');
+
+      const loading = initializePage(read, WEDNESDAY_OF_WEEK_ONE, storage);
+      fail(new Error('network down'));
+      await loading;
+
+      expect(lessonTitles()).toEqual(['Lists, edited']);
+      expect(content().querySelector('h3')).toBeNull();
+      expect(stored(storage).csp).toEqual({ dayIndex: 2, lessonIds: ['l3'], lessons: { l3: lesson('Lists, edited') } });
+      expect(error).toHaveBeenCalled();
+    });
   });
 });

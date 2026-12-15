@@ -145,8 +145,12 @@ export async function initializePage(read, today = new Date(), storage = browser
 async function recheckStoredCopy(contentEl, classId, { dayIndex, shown, mounted }, read, copies) {
   try {
     // A redraw waits for the stored copy's embedded Questions to finish
-    // mounting, so the two never mount into the page at once.
-    const [day] = await Promise.all([readLessonDay(classId, dayIndex, read), mounted]);
+    // mounting, so the two never mount into the page at once. A failed mount
+    // is only logged: whether to redraw depends on the day's re-read alone.
+    const mountSettled = mounted.catch((error) => {
+      console.error("Error mounting the stored lesson's embedded Questions:", error);
+    });
+    const [day] = await Promise.all([readLessonDay(classId, dayIndex, read), mountSettled]);
     if (sameLessonDay(day, shown)) return;
     await renderLessonDay(contentEl, day, read);
     copies.keep(classId, { dayIndex, ...day });
