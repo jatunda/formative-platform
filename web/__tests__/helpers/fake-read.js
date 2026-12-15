@@ -20,3 +20,17 @@ export function fakeRead(tree) {
 
 /** The paths a fakeRead was asked for, as "a/b" strings, in call order. */
 export const readPaths = (read) => read.mock.calls.map(([segments]) => segments.join('/'));
+
+/**
+ * A read function whose every call waits until the test settles it, for a
+ * load that is still in flight (a slow connection) or fails.
+ * @returns {{ read: import('vitest').Mock & ((segments: string[]) => Promise<any>), fail: (error: Error) => void }}
+ */
+export function pendingRead() {
+  let fail;
+  const settled = new Promise((resolve, reject) => {
+    fail = reject;
+  });
+  settled.catch(() => {}); // a read nobody made yet shouldn't warn
+  return { read: vi.fn(() => settled), fail };
+}

@@ -1,65 +1,51 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+// The Lesson viewer reads over REST (docs/adr/0015): each load gets a fake
+// read function over an in-memory database tree, and the real renderer and
+// Question embed loader draw what the student sees.
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { expectConsoleErrors } from '../helpers/quiet-console.js';
+import { fakeRead, pendingRead } from '../helpers/fake-read.js';
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { resolve, dirname } from 'path';
-import { resolveDayIndex, fetchPages, loadContent, initializePage, renderTodayDate } from '../../view.js';
-import { NO_CONTENT_FOR_TODAY } from '../../constants.js';
+import { initializePage, renderTodayDate } from '../../view.js';
+import { CONTENT_NOT_FOUND, NO_CONTENT_FOR_TODAY, QUESTION_NOT_FOUND } from '../../constants.js';
 
 // jsdom's URL isn't Node's, so derive the folder from the file path instead.
 const webDir = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
-vi.mock('../../date-utils.js', () => ({
-  getTodayDayIndex: vi.fn(async () => 7),
-}));
+// Wednesday of the first week of the default Class start date (Monday
+// 2024-08-19): Day Index 2 for a Class with no Date Offset.
+const WEDNESDAY_OF_WEEK_ONE = new Date(2024, 7, 21, 9);
 
-let capturedTimeoutOptions;
-vi.mock('../../error-ui-utils.js', () => ({
-  showErrorState: vi.fn(),
-  showSlowConnectionMessage: vi.fn(),
-  withConnectionTimeout: vi.fn((promise, options) => {
-    capturedTimeoutOptions = options;
-    return promise;
-  }),
-}));
+const QUESTION = {
+  stem: [{ type: 'text', value: 'What is 2 + 2?' }],
+  options: [
+    { text: '4', correct: true, explanation: 'Yes.', mistakeCategory: null },
+    { text: '5', correct: false, explanation: 'Off by one.', mistakeCategory: 'calculation error' },
+  ],
+};
 
-// firebase-app.js and firebase-database.js both alias to this same mock
-// module (see vitest.config.js) since view.js pulls in firebase-config.js,
-// which imports from both - this factory has to cover everything either
-// side needs, not just what view.js itself uses.
-const mockData = {};
-vi.mock('https://www.gstatic.com/firebasejs/10.4.0/firebase-database.js', () => ({
-  initializeApp: () => ({}),
-  getDatabase: () => ({}),
-  connectDatabaseEmulator: () => {},
-  ref: (db, path) => ({ path }),
-  get: async (ref) => {
-    const value = mockData[ref.path];
-    if (value instanceof Error) throw value;
-    return { exists: () => value !== undefined, val: () => value };
-  },
-}));
+const lesson = (title, text = 'Read the prompt.') => ({
+  title,
+  blocks: [{ type: 'question', content: [{ type: 'text', value: text }] }],
+});
 
-vi.mock('../../content-renderer.js', () => ({
-  renderContent: vi.fn(),
-  renderMultipleContent: vi.fn((data, el) => {
-    el.textContent = `rendered:${data.length}`;
-  }),
-}));
+const VIEWER = `
+  <div id="content">
+    <div id="content-loading"><p class="loading-text">Loading lesson...</p></div>
+  </div>`;
 
-vi.mock('../../question-database-utils.js', () => ({
-}));
+const content = () => document.getElementById('content');
+const lessonTitles = () => [...content().querySelectorAll('.lesson-title')].map((el) => el.textContent);
 
-const mockMountQuestionEmbeds = vi.fn();
-vi.mock('../../question-embed.js', () => ({
-  mountQuestionEmbeds: (...args) => mockMountQuestionEmbeds(...args),
-}));
+/** Open the viewer at a URL query, e.g. "?class=csa&day=3". */
+function openAt(query) {
+  window.history.pushState(null, '', query);
+}
 
-describe('view', () => {
+describe('the Lesson viewer', () => {
   beforeEach(() => {
-    for (const key of Object.keys(mockData)) delete mockData[key];
-    capturedTimeoutOptions = undefined;
-    mockMountQuestionEmbeds.mockReset();
+    document.body.innerHTML = VIEWER;
   });
 
   describe('the header row', () => {
@@ -96,129 +82,117 @@ describe('view', () => {
     });
   });
 
-  describe('resolveDayIndex', () => {
-    it('uses the Day Index from the URL when provided, without consulting Today\'s Day Index', async () => {
-      const { getTodayDayIndex } = await import('../../date-utils.js');
-      const result = await resolveDayIndex('class1', '12');
-      expect(result).toBe(12);
-      expect(getTodayDayIndex).not.toHaveBeenCalled();
+  it("shows the day's Lessons in Schedule order, replacing the loading state", async () => {
+    openAt('?class=csa&day=3');
+    const read = fakeRead({
+      schedule: { csa: { 3: ['l2', 'l1'] } },
+      content: { l1: lesson('Loops'), l2: lesson('Warm up') },
     });
 
-    it("falls back to today's Day Index when the URL has none", async () => {
-      const result = await resolveDayIndex('class1', null);
-      expect(result).toBe(7);
-    });
+    await initializePage(read);
+
+    expect(lessonTitles()).toEqual(['Warm up', 'Loops']);
+    expect(document.getElementById('content-loading')).toBeNull();
   });
 
-  describe('fetchPages', () => {
-    it('fetches every page in parallel, keyed by Lesson id', async () => {
-      mockData['content/hashA'] = { title: 'A' };
-      mockData['content/hashB'] = { title: 'B' };
+  it('skips a scheduled Lesson that no longer exists', async () => {
+    openAt('?class=csa&day=3');
 
-      const result = await fetchPages(['hashA', 'hashB']);
+    await initializePage(fakeRead({ schedule: { csa: { 3: ['l1', 'gone'] } }, content: { l1: lesson('Loops') } }));
 
-      expect(result).toEqual({ hashA: { title: 'A' }, hashB: { title: 'B' } });
-    });
-
-    it('returns an empty cache for an empty list', async () => {
-      expect(await fetchPages([])).toEqual({});
-    });
+    expect(lessonTitles()).toEqual(['Loops']);
+    expect(content().textContent).not.toContain(CONTENT_NOT_FOUND);
   });
 
-  describe('loadContent', () => {
-    it('shows NO_CONTENT_FOR_TODAY when the Schedule for that Day Index is empty', async () => {
-      mockData['schedule/class1/3'] = [];
-      const contentEl = document.createElement('div');
+  it('says there is nothing today for an empty day, or a day with no Schedule entry', async () => {
+    openAt('?class=csa&day=3');
+    await initializePage(fakeRead({ schedule: { csa: { 3: [] } } }));
+    expect(content().textContent).toBe(NO_CONTENT_FOR_TODAY);
 
-      await loadContent('class1', 3, contentEl);
-
-      expect(contentEl.textContent).toBe(NO_CONTENT_FOR_TODAY);
-    });
-
-    it('shows NO_CONTENT_FOR_TODAY when the Day Index has no Schedule entry at all', async () => {
-      const contentEl = document.createElement('div');
-
-      await loadContent('class1', 3, contentEl);
-
-      expect(contentEl.textContent).toBe(NO_CONTENT_FOR_TODAY);
-    });
-
-    it('fetches and renders every Lesson scheduled for that day', async () => {
-      mockData['schedule/class1/3'] = ['hashA', 'hashB'];
-      mockData['content/hashA'] = { title: 'A' };
-      mockData['content/hashB'] = { title: 'B' };
-      const contentEl = document.createElement('div');
-
-      await loadContent('class1', 3, contentEl);
-
-      expect(contentEl.textContent).toBe('rendered:2');
-    });
-
-    it('skips a scheduled Lesson id whose content is missing', async () => {
-      mockData['schedule/class1/3'] = ['hashA', 'missingHash'];
-      mockData['content/hashA'] = { title: 'A' };
-      const contentEl = document.createElement('div');
-
-      await loadContent('class1', 3, contentEl);
-
-      expect(contentEl.textContent).toBe('rendered:1');
-    });
+    document.body.innerHTML = VIEWER;
+    await initializePage(fakeRead({}));
+    expect(content().textContent).toBe(NO_CONTENT_FOR_TODAY);
   });
 
-  describe('initializePage', () => {
+  it("shows Today's Day Index, from the Class's Date Offset, when the link has no Day Index", async () => {
+    openAt('?class=csp');
+    const read = fakeRead({
+      classes: { csp: { name: 'CS Principles', dateOffset: 1 } },
+      schedule: { csp: { 1: ['l1'], 2: ['l2'] } },
+      content: { l1: lesson('Day 1'), l2: lesson('Day 2') },
+    });
+
+    await initializePage(read, WEDNESDAY_OF_WEEK_ONE);
+
+    expect(lessonTitles()).toEqual(['Day 1']);
+  });
+
+  it('treats a Class with no Date Offset as offset 0', async () => {
+    openAt('?class=csa');
+    const read = fakeRead({
+      classes: { csa: { name: 'CS A' } },
+      schedule: { csa: { 1: ['l1'], 2: ['l2'] } },
+      content: { l1: lesson('Day 1'), l2: lesson('Day 2') },
+    });
+
+    await initializePage(read, WEDNESDAY_OF_WEEK_ONE);
+
+    expect(lessonTitles()).toEqual(['Day 2']);
+  });
+
+  it('mounts an embedded Question, and shows "not found" for a Question Link to no Question', async () => {
+    openAt('?class=csa&day=3');
+    const read = fakeRead({
+      schedule: { csa: { 3: ['l1'] } },
+      content: { l1: lesson('Warm up', 'Try [[q:adding-1]] then [[q:missing-1]]') },
+      questionSlugIndex: { 'adding-1': 'q1' },
+      questions: { q1: QUESTION },
+    });
+
+    await initializePage(read);
+
+    expect(content().querySelector('.question-widget-stem')?.textContent).toContain('What is 2 + 2?');
+    expect(content().querySelector('.question-embed-not-found')?.textContent).toBe(QUESTION_NOT_FOUND);
+  });
+
+  it('shows the error state when a read fails', async () => {
+    expectConsoleErrors();
+    openAt('?class=csa&day=3');
+    const { read, fail } = pendingRead();
+    const loading = initializePage(read);
+
+    fail(new Error('network down'));
+    await loading;
+
+    expect(content().querySelector('h3').textContent).toBe('Unable to load lesson');
+    expect(content().textContent).toContain('There was a problem connecting to the server.');
+  });
+
+  describe('on a slow connection', () => {
     beforeEach(() => {
-      document.body.innerHTML = '<div id="content"><div id="content-loading"></div></div>';
+      vi.useFakeTimers();
+      openAt('?class=csa&day=3');
     });
 
-    it('wraps the load in withConnectionTimeout and renders normally on success', async () => {
-      window.history.pushState(null, '', '?class=class1&day=3');
-      mockData['schedule/class1/3'] = ['hashA'];
-      mockData['content/hashA'] = { title: 'A' };
-      const { withConnectionTimeout } = await import('../../error-ui-utils.js');
-
-      await initializePage();
-
-      expect(withConnectionTimeout).toHaveBeenCalled();
-      expect(document.getElementById('content').textContent).toBe('rendered:1');
+    afterEach(() => {
+      vi.useRealTimers();
     });
 
-    it("wires onSlow to swap the content area's caption to a Wi-Fi-specific message", async () => {
-      window.history.pushState(null, '', '?class=class1&day=3');
-      mockData['schedule/class1/3'] = [];
-      const { showSlowConnectionMessage } = await import('../../error-ui-utils.js');
+    it('says to check the Wi-Fi while it is still loading', () => {
+      initializePage(pendingRead().read);
 
-      await initializePage();
-      capturedTimeoutOptions.onSlow();
+      vi.advanceTimersByTime(6000);
 
-      expect(showSlowConnectionMessage).toHaveBeenCalledWith(document.getElementById('content'));
+      expect(content().querySelector('.loading-text').textContent).toBe('Still connecting — check your Wi-Fi.');
     });
 
-    it('wires onTimeout to show an error state with a Wi-Fi-specific message', async () => {
-      window.history.pushState(null, '', '?class=class1&day=3');
-      mockData['schedule/class1/3'] = [];
-      const { showErrorState } = await import('../../error-ui-utils.js');
+    it('gives up with an error state that says to check the Wi-Fi', () => {
+      initializePage(pendingRead().read);
 
-      await initializePage();
-      capturedTimeoutOptions.onTimeout();
+      vi.advanceTimersByTime(15000);
 
-      expect(showErrorState).toHaveBeenCalledWith(expect.objectContaining({
-        container: document.getElementById('content'),
-        message: expect.stringMatching(/wi-fi/i),
-      }));
-    });
-
-    it('shows the generic error state if the load itself rejects', async () => {
-      expectConsoleErrors();
-      window.history.pushState(null, '', '?class=class1&day=3');
-      mockData['schedule/class1/3'] = new Error('network down');
-      const { showErrorState } = await import('../../error-ui-utils.js');
-
-      await initializePage();
-
-      expect(showErrorState).toHaveBeenCalledWith(expect.objectContaining({
-        container: document.getElementById('content'),
-        title: 'Unable to load lesson',
-      }));
+      expect(content().querySelector('h3').textContent).toBe('Unable to load lesson');
+      expect(content().textContent).toMatch(/Check your Wi-Fi connection/);
     });
   });
 });

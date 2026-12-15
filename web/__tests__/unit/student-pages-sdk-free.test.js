@@ -13,6 +13,8 @@ const fixtures = join(webDir, '__tests__/helpers/import-graph-fixtures');
 /** Entry modules of the student pages (the <script type="module"> each page loads). */
 const STUDENT_PAGE_ENTRIES = [
   'practice-view.js', // Practice Set view
+  'landing.js', // landing page
+  'view.js', // Lesson viewer
 ];
 
 /** Shared modules the student pages load or are about to (see the prefetch spec). */
