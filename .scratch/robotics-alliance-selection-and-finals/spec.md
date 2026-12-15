@@ -1,7 +1,6 @@
 # Spec: Alliance Selection tab, live Finals view, and W-L-T Standings
 
-Status: ready-for-agent
-Labels: ready-for-agent
+Status: closed (issues 01–10 done)
 
 Domain vocabulary: `web/robotics/CONTEXT.md` (Robotics Tournament context). Terms added or changed during this design: **Tie**, **Win Points**, **Alliance Selection**, **Alliance Captain**, **Decline**, **Current Match** / **Up Next** (now covering the Elimination Bracket), **Seed** (formation order by default), **Bracket Size** (now caps Alliance Selection), **Discard Bracket**, **Reset Results** (now also clears Declines).
 

@@ -1,6 +1,6 @@
 # Practice Set improvements: Saved Progress, question view polish, faster first load
 
-Status: ready-for-agent
+Status: closed (issues 01–11 done)
 
 ## Problem Statement
 

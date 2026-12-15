@@ -1,7 +1,6 @@
 # Spec: School Clock — bell-schedule clock, timers and alarms for every teacher
 
-Status: ready-for-agent
-Labels: ready-for-agent
+Status: closed (issues 01–60 done)
 
 Domain vocabulary: `web/clock/CONTEXT.md` (School Clock context, new). Terms defined during this design: **Bell Schedule**, **Segment**, **Period**, **Break**, **Assembly**, **Period Label**, **Passing Period**, **Block Day**, **School Day**, **Day Label**, **Experience Week**, **Weekday Default**, **Calendar Exception**, **Summer**, **School Year**, **Off-Hours**, **Next School Day**, **Division**, **Readout**, **Alarm**, **Clock Alarm**, **Period Alarm**, **Bells**. **Schedule** and **Class** from the root `CONTEXT.md` are never used here.
 
