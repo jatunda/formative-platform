@@ -74,19 +74,6 @@ export function renderDoNowsHeading(heading, today = new Date()) {
 }
 
 /**
- * Read and render the class list into the given container, replacing the
- * loading state inside it once data arrives.
- * @param {HTMLElement} container
- * @param {import('./database-rest.js').DatabaseRead} read
- * @param {Date} today
- */
-async function loadAndRenderClasses(container, read, today) {
-  const classes = await getClassesWithTodaySchedule(read, today);
-  renderClassList(container, classes);
-  return classes;
-}
-
-/**
  * Read the Lessons of every Class with Lessons today, in parallel, and store
  * the ones that were read in place of whatever copies were stored before. A
  * Class whose read fails is only logged, and gets no stored copy: the student
@@ -129,7 +116,7 @@ export async function loadWithErrorHandling(read, today = new Date(), storage = 
 
   let classes;
   try {
-    classes = await withConnectionTimeout(loadAndRenderClasses(container, read, today), {
+    classes = await withConnectionTimeout(getClassesWithTodaySchedule(read, today), {
       onSlow: () => showSlowConnectionMessage(loadingState),
       onTimeout: () => showErrorState({
         container: 'class-list',
@@ -139,6 +126,8 @@ export async function loadWithErrorHandling(read, today = new Date(), storage = 
         withPadding: true
       }),
     });
+    // Replaces the loading state inside the container.
+    renderClassList(container, classes);
   } catch (error) {
     console.error("Error loading classes:", error);
 
