@@ -43,16 +43,20 @@ async function resolveDayIndex(classId, dayFromUrl, read, today) {
 
 /**
  * Whether a direct-link load of a Class-day may be stored as its Class's
- * copy: only for a real Class and a whole-number Day Index, and never over
- * a stored copy of a later day. Day Indices only grow over time, so a link
- * to an older day never evicts the copy of today, while a load of today
- * replaces yesterday's copy.
+ * copy: only for a real Class and a whole-number Day Index. A load of
+ * Today's Day Index (no day in the link) always replaces the Class's copy.
+ * A linked day never replaces a copy of a later day: as time passes Day
+ * Indices grow, so a link to an older day doesn't evict today's copy, while
+ * a landing link replaces yesterday's. (A Date Offset change or a future-day
+ * link can leave a later copy; the next load of today replaces it.)
  * @param {ReturnType<typeof lessonDayCopies>} copies
  * @param {string|null} classId
  * @param {number} dayIndex
+ * @param {boolean} isToday - the Day Index came from the Date Offset, not the link
  */
-function mayStore(copies, classId, dayIndex) {
+function mayStore(copies, classId, dayIndex, isToday) {
   if (!classId || !Number.isInteger(dayIndex)) return false;
+  if (isToday) return true;
   const storedDayIndex = copies.storedDayIndex(classId);
   return storedDayIndex === undefined || storedDayIndex <= dayIndex;
 }
@@ -117,7 +121,7 @@ export async function initializePage(read, today = new Date(), storage = browser
         }
         const day = await readLessonDay(classId, dayIndex, read);
         await renderLessonDay(contentEl, day, read);
-        if (mayStore(copies, classId, dayIndex)) copies.keep(classId, { dayIndex, ...day });
+        if (mayStore(copies, classId, dayIndex, dayFromUrl === null)) copies.keep(classId, { dayIndex, ...day });
         return null;
       })(),
       {

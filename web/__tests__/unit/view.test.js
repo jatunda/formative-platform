@@ -122,6 +122,24 @@ describe('the Lesson viewer', () => {
     });
   });
 
+  it("replaces a stored copy of a later day with Today's Day Index (Date Offset moved, or a future-day link)", async () => {
+    openAt('?class=csa');
+    const storage = createFakeStorage({
+      [LESSON_DAYS_KEY]: JSON.stringify({ csa: { dayIndex: 5, lessonIds: ['later'], lessons: { later: lesson('Later') } } }),
+    });
+    const read = fakeRead({
+      classes: { csa: { name: 'CS A' } },
+      schedule: { csa: { 2: ['l1'] } },
+      content: { l1: lesson('Loops') },
+    });
+
+    await initializePage(read, WEDNESDAY_OF_WEEK_ONE, storage);
+
+    expect(JSON.parse(storage.getItem(LESSON_DAYS_KEY))).toEqual({
+      csa: { dayIndex: 2, lessonIds: ['l1'], lessons: { l1: lesson('Loops') } },
+    });
+  });
+
   it("replaces yesterday's stored copy with the day a landing link loaded", async () => {
     openAt('?class=csa&day=2');
     const storage = createFakeStorage({
