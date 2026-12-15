@@ -170,8 +170,9 @@ async function recheckStoredCopy(contentEl, classId, { dayIndex, shown, mounted 
     });
     const [day] = await Promise.all([readLessonDay(classId, dayIndex, read), mountSettled]);
     if (sameLessonDay(day, shown)) return;
-    await renderLessonDay(contentEl, day, read);
+    // Kept before the redraw, whose embedded Questions may fail to mount.
     copies.keep(classId, { dayIndex, ...day });
+    await renderLessonDay(contentEl, day, read);
   } catch (error) {
     console.error("Error re-checking the stored lesson content:", error);
   }

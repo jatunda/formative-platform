@@ -436,5 +436,26 @@ describe('the Lesson viewer', () => {
       expect(stored(storage).csp).toEqual({ dayIndex: 2, lessonIds: ['l3'], lessons: { l3: lesson('Lists, edited') } });
       expect(error).toHaveBeenCalled();
     });
+
+    it("stores a changed Lesson even when the redrawn Lesson's embedded Questions can't be read either", async () => {
+      const { error } = expectConsoleErrors();
+      const withEmbed = { ...TODAY, content: { ...TODAY.content, l3: lesson('Lists', 'Try [[q:adding-1]]') } };
+      document.body.innerHTML = LANDING_MARKUP;
+      await (await loadWithErrorHandling(fakeRead(withEmbed), WEDNESDAY_OF_WEEK_ONE, storage)).prefetched;
+      document.body.innerHTML = VIEWER;
+      openAt('?class=csp&day=2');
+      const editedLesson = lesson('Lists, edited', 'Try [[q:adding-1]]');
+      const edited = { ...TODAY, content: { ...TODAY.content, l3: editedLesson } };
+      const { read, fail } = heldRead(edited, ([path]) => path === 'questionSlugIndex');
+
+      const loading = initializePage(read, WEDNESDAY_OF_WEEK_ONE, storage);
+      fail(new Error('network down'));
+      await loading;
+
+      expect(lessonTitles()).toEqual(['Lists, edited']);
+      expect(content().querySelector('h3')).toBeNull();
+      expect(stored(storage).csp).toEqual({ dayIndex: 2, lessonIds: ['l3'], lessons: { l3: editedLesson } });
+      expect(error).toHaveBeenCalled();
+    });
   });
 });
