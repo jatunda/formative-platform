@@ -28,19 +28,34 @@ export function renderTodayDate(slot, today = new Date()) {
 /**
  * Decide which Day Index to show: the one the landing page passed via the
  * URL, or today's Day Index for this Class (from its Date Offset) if none
- * was passed.
+ * was passed. `isToday` is true only for the latter: telling whether a
+ * passed Day Index is today's would take another read.
  * @param {string|null} classId
  * @param {string|null} dayFromUrl
  * @param {DatabaseRead} read
  * @param {Date} today
- * @returns {Promise<number>}
+ * @returns {Promise<{ dayIndex: number, isToday: boolean }>}
  */
 async function resolveDayIndex(classId, dayFromUrl, read, today) {
   if (dayFromUrl !== null) {
-    return parseInt(dayFromUrl);
+    return { dayIndex: parseInt(dayFromUrl), isToday: false };
   }
   const dateOffset = await read(["classes", String(classId), "dateOffset"]);
-  return todayDayIndex(today, Number(dateOffset) || 0);
+  return { dayIndex: todayDayIndex(today, Number(dateOffset) || 0), isToday: true };
+}
+
+/**
+ * Whether a direct-link load of a Class-day may be stored as its Class's
+ * copy: only for a real Class and a whole-number Day Index, and never over
+ * the Class's stored copy (which, as it wasn't found for this day, is of
+ * another day) unless this one is Today's Day Index, so a link to some other
+ * day doesn't evict the prefetched copy of today.
+ * @param {ReturnType<typeof lessonDayCopies>} copies
+ * @param {string|null} classId
+ * @param {{ dayIndex: number, isToday: boolean }} day
+ */
+function mayStore(copies, classId, { dayIndex, isToday }) {
+  return Boolean(classId) && Number.isInteger(dayIndex) && (isToday || !copies.holds(classId));
 }
 
 /**
@@ -94,7 +109,8 @@ export async function initializePage(read, today = new Date(), storage = browser
   try {
     storedCopy = await withConnectionTimeout(
       (async () => {
-        const dayIndex = await resolveDayIndex(classId, dayFromUrl, read, today);
+        const resolved = await resolveDayIndex(classId, dayFromUrl, read, today);
+        const { dayIndex } = resolved;
         const stored = copies.find(classId, dayIndex);
         if (stored) {
           // The Lessons draw at once; their embedded Questions, if any,
@@ -103,7 +119,7 @@ export async function initializePage(read, today = new Date(), storage = browser
         }
         const day = await readLessonDay(classId, dayIndex, read);
         await renderLessonDay(contentEl, day, read);
-        copies.keep(classId, { dayIndex, ...day });
+        if (mayStore(copies, classId, resolved)) copies.keep(classId, { dayIndex, ...day });
         return null;
       })(),
       {

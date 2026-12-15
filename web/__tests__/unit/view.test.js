@@ -110,6 +110,43 @@ describe('the Lesson viewer', () => {
     });
   });
 
+  it('stores nothing for a link whose Day Index is not a whole number', async () => {
+    openAt('?class=csa&day=abc');
+    const storage = createFakeStorage();
+
+    await initializePage(fakeRead({ schedule: { csa: { 3: ['l1'] } }, content: { l1: lesson('Loops') } }), undefined, storage);
+
+    expect(content().textContent).toBe(NO_CONTENT_FOR_TODAY);
+    expect(storage.getItem(LESSON_DAYS_KEY)).toBeNull();
+  });
+
+  it("replaces a stored copy of another day with the one it loaded for Today's Day Index", async () => {
+    openAt('?class=csa');
+    const storage = createFakeStorage({
+      [LESSON_DAYS_KEY]: JSON.stringify({ csa: { dayIndex: 1, lessonIds: ['old'], lessons: { old: lesson('Old') } } }),
+    });
+    const read = fakeRead({
+      classes: { csa: { name: 'CS A' } },
+      schedule: { csa: { 2: ['l1'] } },
+      content: { l1: lesson('Loops') },
+    });
+
+    await initializePage(read, WEDNESDAY_OF_WEEK_ONE, storage);
+
+    expect(JSON.parse(storage.getItem(LESSON_DAYS_KEY))).toEqual({
+      csa: { dayIndex: 2, lessonIds: ['l1'], lessons: { l1: lesson('Loops') } },
+    });
+  });
+
+  it('stores nothing for a link with no Class', async () => {
+    openAt('?day=3');
+    const storage = createFakeStorage();
+
+    await initializePage(fakeRead({ schedule: { null: { 3: ['l1'] } }, content: { l1: lesson('Loops') } }), undefined, storage);
+
+    expect(storage.getItem(LESSON_DAYS_KEY)).toBeNull();
+  });
+
   it('loads normally where the browser gives no storage', async () => {
     openAt('?class=csa&day=3');
 
@@ -296,7 +333,7 @@ describe('the Lesson viewer', () => {
       expect(content().querySelector('.lesson-title')).toBe(drawn);
     });
 
-    it('ignores a stored copy of another Day Index', async () => {
+    it("ignores a stored copy of another Day Index, and keeps it in place of the linked day's", async () => {
       openAt('?class=csa&day=3');
       const { read, release } = heldReRead({ ...TODAY, schedule: { csa: { 3: ['l3'] } } });
 
@@ -308,7 +345,7 @@ describe('the Lesson viewer', () => {
       await loading;
 
       expect(lessonTitles()).toEqual(['Lists']);
-      expect(stored(storage).csa.dayIndex).toBe(3);
+      expect(stored(storage).csa.dayIndex).toBe(2);
     });
 
     it('stays on the stored copy, with no slow-connection message, while a re-check is slow', async () => {

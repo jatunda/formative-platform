@@ -75,6 +75,14 @@ export function lessonDayCopies(storage) {
     },
 
     /**
+     * Whether a Class has a stored copy, of any Day Index.
+     * @param {string|null} classId
+     */
+    holds(classId) {
+      return String(classId) in all();
+    },
+
+    /**
      * Store one Class's copy, leaving the other Classes' copies as they are.
      * @param {string|null} classId
      * @param {StoredLessonDay} copy
