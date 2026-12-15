@@ -15,8 +15,8 @@ const linter = new Linter();
 
 /**
  * Every module specifier `source` imports or re-exports from: statically, or
- * through a dynamic import() of a string literal (a computed specifier can't
- * be followed).
+ * through a dynamic import() of a string literal or a template literal with
+ * no expressions (a computed specifier can't be followed).
  * @param {string} source @param {string} filePath (for parse error messages)
  * @returns {string[]}
  * @throws {Error} If `source` doesn't parse, rather than reporting no imports
@@ -25,6 +25,9 @@ export function specifiersIn(source, filePath) {
   const found = [];
   const collect = (node) => {
     if (node.source?.type === 'Literal') found.push(node.source.value);
+    else if (node.source?.type === 'TemplateLiteral' && node.source.expressions.length === 0) {
+      found.push(node.source.quasis[0].value.cooked);
+    }
   };
   const messages = linter.verify(source, [{
     languageOptions: { ecmaVersion: 'latest', sourceType: 'module' },

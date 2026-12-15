@@ -4,6 +4,7 @@
 // reads over REST. Every student page's entry module is in STUDENT_PAGE_ENTRIES.
 import { describe, it, expect } from 'vitest';
 import { fileURLToPath } from 'url';
+import { readFileSync } from 'fs';
 import { join } from 'path';
 import { sdkImportChain, specifiersIn } from '../helpers/import-graph.js';
 
@@ -54,6 +55,11 @@ describe('the import-graph guard', () => {
       'reads-database.js',
       'https://www.gstatic.com/firebasejs/10.4.0/firebase-database.js',
     ]);
+  });
+
+  it('collects a dynamic import() of a template literal with no expressions, not one with an expression', () => {
+    const page = join(fixtures, 'dynamic-import-page.js');
+    expect(specifiersIn(readFileSync(page, 'utf8'), page)).toEqual(['./reads-database.js', './sdk-free-helper.js']);
   });
 
   it('follows a root-absolute import from the web dir', () => {
