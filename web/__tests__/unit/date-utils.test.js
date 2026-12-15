@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { expectConsoleErrors } from '../helpers/quiet-console.js';
 import {
   getClassDateOffset,
@@ -34,6 +34,7 @@ describe('date-utils', () => {
     vi.clearAllMocks();
     dbOffsets.testClass = 2;
     delete dbOffsets.nonexistent;
+    delete dbOffsets.behind;
   });
 
   describe('getClassDateOffset', () => {
@@ -131,6 +132,37 @@ describe('date-utils', () => {
       // Mock offset of 2
       const dayIndex = await getTodayDayIndex('testClass', DEFAULT_CLASS_START_DATE);
       expect(typeof dayIndex).toBe('number');
+    });
+
+    describe('on a fixed date (Day 0 is Mon 11/9/2026)', () => {
+      const START = '2026-11-09';
+      const at = (day) => vi.setSystemTime(new Date(2026, 10, day, 10, 0));
+
+      beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); });
+      afterEach(() => { vi.useRealTimers(); });
+
+      it('counts business days since the start with a Date Offset of 0', async () => {
+        at(11); // Wed
+        expect(await getTodayDayIndex('noOffset', START)).toBe(2);
+      });
+
+      it('counts a weekend as the Friday before it', async () => {
+        at(14); // Sat
+        expect(await getTodayDayIndex('noOffset', START)).toBe(4);
+        at(15); // Sun
+        expect(await getTodayDayIndex('noOffset', START)).toBe(4);
+      });
+
+      it('subtracts a positive Date Offset', async () => {
+        at(11);
+        expect(await getTodayDayIndex('testClass', START)).toBe(0); // offset 2
+      });
+
+      it('adds back a negative Date Offset', async () => {
+        dbOffsets.behind = -3;
+        at(11);
+        expect(await getTodayDayIndex('behind', START)).toBe(5);
+      });
     });
   });
 
