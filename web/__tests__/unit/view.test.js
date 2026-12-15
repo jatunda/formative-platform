@@ -94,6 +94,23 @@ describe('the Lesson viewer', () => {
     });
   });
 
+  it("stores what a direct-link load read even when its embedded Questions can't be read", async () => {
+    const { error } = expectConsoleErrors();
+    openAt('?class=csa&day=3');
+    const storage = createFakeStorage();
+    const withEmbed = lesson('Lists', 'Try [[q:adding-1]]');
+    const { read, fail } = heldRead({ schedule: { csa: { 3: ['l1'] } }, content: { l1: withEmbed } }, ([path]) => path === 'questionSlugIndex');
+
+    const loading = initializePage(read, undefined, storage);
+    fail(new Error('network down'));
+    await loading;
+
+    expect(JSON.parse(storage.getItem(LESSON_DAYS_KEY))).toEqual({
+      csa: { dayIndex: 3, lessonIds: ['l1'], lessons: { l1: withEmbed } },
+    });
+    expect(error).toHaveBeenCalled();
+  });
+
   it('stores nothing for a link whose Day Index is not a whole number', async () => {
     openAt('?class=csa&day=abc');
     const storage = createFakeStorage();

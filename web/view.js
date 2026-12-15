@@ -120,8 +120,9 @@ export async function initializePage(read, today = new Date(), storage = browser
           return { dayIndex, shown: stored, mounted: renderLessonDay(contentEl, stored, read) };
         }
         const day = await readLessonDay(classId, dayIndex, read);
-        await renderLessonDay(contentEl, day, read);
+        // Kept before the render, whose embedded Questions may fail to mount.
         if (mayStore(copies, classId, dayIndex, dayFromUrl === null)) copies.keep(classId, { dayIndex, ...day });
+        await renderLessonDay(contentEl, day, read);
         return null;
       })(),
       {
