@@ -1,36 +1,25 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+// The Page viewer reads over REST (docs/adr/0015): each load gets a fake
+// read function over an in-memory database tree, and the real renderer and
+// Question embed loader draw what the student sees.
+import { describe, it, expect, beforeEach } from 'vitest';
+import { fakeRead, readPaths } from '../helpers/fake-read.js';
 import { getSlugFromPath, initializePage } from '../../page-view.js';
-import { PAGE_NOT_FOUND } from '../../constants.js';
+import { PAGE_NOT_FOUND, QUESTION_NOT_FOUND } from '../../constants.js';
 
-// firebase-app.js and firebase-database.js both alias to this same mock
-// module (see vitest.config.js) since page-view.js pulls in firebase-config.js.
-vi.mock('https://www.gstatic.com/firebasejs/10.4.0/firebase-database.js', () => ({
-  initializeApp: () => ({}),
-  getDatabase: () => ({}),
-  connectDatabaseEmulator: () => {},
-}));
+const QUESTION = {
+  stem: [{ type: 'text', value: 'What is 2 + 2?' }],
+  options: [
+    { text: '4', correct: true, explanation: 'Yes.', mistakeCategory: null },
+    { text: '5', correct: false, explanation: 'Off by one.', mistakeCategory: 'calculation error' },
+  ],
+};
 
-const mockResolveSlugToPageId = vi.fn();
-const mockGetPageFromDB = vi.fn();
-vi.mock('../../page-database-utils.js', () => ({
-  resolveSlugToPageId: (...args) => mockResolveSlugToPageId(...args),
-  getPageFromDB: (...args) => mockGetPageFromDB(...args),
-}));
-
-const mockRenderContent = vi.fn((data, el) => {
-  el.textContent = data ? `rendered:${data.title}` : 'Content not found.';
+const page = (title, text = 'Bring a pencil.') => ({
+  title,
+  blocks: [{ type: 'question', content: [{ type: 'text', value: text }] }],
 });
-vi.mock('../../content-renderer.js', () => ({
-  renderContent: (...args) => mockRenderContent(...args),
-}));
 
-vi.mock('../../question-database-utils.js', () => ({
-}));
-
-const mockMountQuestionEmbeds = vi.fn();
-vi.mock('../../question-embed.js', () => ({
-  mountQuestionEmbeds: (...args) => mockMountQuestionEmbeds(...args),
-}));
+const content = () => document.getElementById('content');
 
 describe('getSlugFromPath', () => {
   it('extracts the slug from a /p/<slug> path', () => {
@@ -47,44 +36,65 @@ describe('getSlugFromPath', () => {
   });
 });
 
-describe('initializePage', () => {
+describe('the Page viewer', () => {
   beforeEach(() => {
-    document.body.innerHTML = '<div id="content"></div>';
-    mockResolveSlugToPageId.mockReset();
-    mockGetPageFromDB.mockReset();
-    mockRenderContent.mockClear();
-    mockMountQuestionEmbeds.mockReset();
+    document.body.innerHTML = '<div id="content"><p class="loading-text">Loading...</p></div>';
   });
 
-  it('renders the page when the slug resolves', async () => {
+  it('renders the Page its Slug points at', async () => {
     window.history.pushState(null, '', '/p/syllabus');
-    mockResolveSlugToPageId.mockResolvedValue('abc123');
-    mockGetPageFromDB.mockResolvedValue({ title: 'Syllabus', blocks: [] });
+    const read = fakeRead({
+      slugIndex: { syllabus: 'abc123', other: 'xyz' },
+      pages: { abc123: page('Syllabus', 'Bring a pencil.'), xyz: page('Other') },
+    });
 
-    await initializePage();
+    await initializePage(read);
 
-    expect(mockResolveSlugToPageId).toHaveBeenCalledWith('syllabus');
-    expect(mockGetPageFromDB).toHaveBeenCalledWith('abc123');
-    expect(document.getElementById('content').textContent).toBe('rendered:Syllabus');
-    expect(mockMountQuestionEmbeds).toHaveBeenCalledWith(document.getElementById('content'), expect.any(Function));
+    expect(content().querySelector('.lesson-title')?.textContent).toBe('Syllabus');
+    expect(content().textContent).toContain('Bring a pencil.');
+    expect(content().querySelector('.loading-text')).toBeNull();
   });
 
-  it('shows Page not found when the slug does not resolve', async () => {
+  it('takes the Slug from ?slug= when the file is opened directly (local dev)', async () => {
+    window.history.pushState(null, '', '/page-view.html?slug=syllabus');
+    const read = fakeRead({ slugIndex: { syllabus: 'abc123' }, pages: { abc123: page('Syllabus') } });
+
+    await initializePage(read);
+
+    expect(content().querySelector('.lesson-title')?.textContent).toBe('Syllabus');
+  });
+
+  it('mounts an embedded Question, and shows "not found" for a Question Link to no Question', async () => {
+    window.history.pushState(null, '', '/p/syllabus');
+    const read = fakeRead({
+      slugIndex: { syllabus: 'abc123' },
+      pages: { abc123: page('Syllabus', 'Try [[q:adding-1]] then [[q:missing-1]]') },
+      questionSlugIndex: { 'adding-1': 'q1' },
+      questions: { q1: QUESTION },
+    });
+
+    await initializePage(read);
+
+    expect(content().querySelector('.question-widget-stem')?.textContent).toContain('What is 2 + 2?');
+    expect(content().querySelector('.question-embed-not-found')?.textContent).toBe(QUESTION_NOT_FOUND);
+  });
+
+  it('shows Page not found for a Slug that points at no Page', async () => {
     window.history.pushState(null, '', '/p/missing');
-    mockResolveSlugToPageId.mockResolvedValue(null);
+    const read = fakeRead({ slugIndex: { syllabus: 'abc123' }, pages: { abc123: page('Syllabus') } });
 
-    await initializePage();
+    await initializePage(read);
 
-    expect(mockGetPageFromDB).not.toHaveBeenCalled();
-    expect(document.getElementById('content').textContent).toBe(PAGE_NOT_FOUND);
+    expect(content().textContent).toBe(PAGE_NOT_FOUND);
   });
 
-  it('shows Page not found when the path has no slug at all', async () => {
+  it('shows Page not found for a URL with no Slug, without reading the database', async () => {
     window.history.pushState(null, '', '/p/');
+    const read = fakeRead({ slugIndex: { null: 'abc123' }, pages: { abc123: page('Syllabus') } });
 
-    await initializePage();
+    await initializePage(read);
 
-    expect(mockResolveSlugToPageId).not.toHaveBeenCalled();
-    expect(document.getElementById('content').textContent).toBe(PAGE_NOT_FOUND);
+    expect(content().textContent).toBe(PAGE_NOT_FOUND);
+    expect(readPaths(read)).toEqual([]);
   });
 });
