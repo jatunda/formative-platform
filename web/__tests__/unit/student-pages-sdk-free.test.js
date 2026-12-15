@@ -1,7 +1,7 @@
 // @vitest-environment node
-// No student page may load the Firebase SDK, directly or through a module it
-// imports (docs/adr/0015): a read-on-load page reads over REST. Each student
-// page's entry module joins STUDENT_PAGE_ENTRIES as it moves to REST.
+// No student page may load the Firebase SDK, directly, through a module it
+// imports, or through a dynamic import() (docs/adr/0015): a read-on-load page
+// reads over REST. Every student page's entry module is in STUDENT_PAGE_ENTRIES.
 import { describe, it, expect } from 'vitest';
 import { fileURLToPath } from 'url';
 import { join } from 'path';
@@ -18,7 +18,7 @@ const STUDENT_PAGE_ENTRIES = [
   'page-view.js', // Page viewer
 ];
 
-/** Shared modules the student pages load or are about to (see the prefetch spec). */
+/** Shared modules the student pages load, checked on their own too. */
 const SHARED_STUDENT_MODULES = [
   'lesson-store.js',
   'question-embed.js',
